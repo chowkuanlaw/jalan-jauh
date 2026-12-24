@@ -42,6 +42,15 @@ for(const id of [4,5])test(garageCars[id].name+' stands on its wheels with its p
     }
   }
 })
+test('The rally car is square, and its shell matches its own doors, bonnet and bumpers',async()=>{
+  const d=await vehicleData(8),p=d.body.attributes.position,f=d.body.attributes.finish
+  // Half width of the bodywork on each side, slice by slice along the car.
+  for(let z=-1.6;z<1.7;z+=.4){
+    const side=[0,0]
+    for(let i=0;i<p.count;i++)if(f.getX(i)===23&&Math.abs(p.getZ(i)-z)<.2&&p.getY(i)>.3&&p.getY(i)<.9){const x=p.getX(i);side[x>0?1:0]=Math.max(side[x>0?1:0],Math.abs(x))}
+    assert(Math.abs(side[0]-side[1])<.02,'Crooked by '+(side[0]-side[1]).toFixed(3)+' at '+z.toFixed(1))
+  }
+})
 test('A garage car keeps the handling of its chassis',()=>{
   for(const [i] of garageCars.entries()){
     const s=new Drive();s.select(chassisOf(i),i);s.reset(0,'drive')

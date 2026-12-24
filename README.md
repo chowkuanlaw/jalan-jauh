@@ -46,7 +46,7 @@ Node 22 or later.
 npm install
 npm run dev      # local server
 npm run build    # production files in dist/
-npm test         # 410 checks
+npm test         # 411 checks
 ```
 
 `npm run build` makes a static site. 
