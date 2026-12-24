@@ -462,7 +462,9 @@ void main(){
 const skins=new Map()
 function coachImage(variant){
   if(!skins.has(variant)){
-    const map=typeof Image==='undefined'?new T.Texture():new T.TextureLoader().load(asset('./surface/garage-'+variant+'.webp'))
+    let map
+    const ready=new Promise(done=>{map=typeof Image==='undefined'?(done(),new T.Texture()):new T.TextureLoader().load(asset('./surface/garage-'+variant+'.webp'),done,undefined,done)})
+    map.userData.ready=ready
     map.name='Coachwork '+variant
     map.flipY=false;map.premultiplyAlpha=false
     map.anisotropy=8;map.colorSpace=T.NoColorSpace
@@ -470,6 +472,8 @@ function coachImage(variant){
   }
   return skins.get(variant)
 }
+// A car shown on its own must not appear before its printed bodywork has loaded.
+export const skinReady=variant=>coachImage(variant).userData.ready
 export class Motor extends T.Group{
   constructor(data,common,lib,tint,sharedLayout){
     super()

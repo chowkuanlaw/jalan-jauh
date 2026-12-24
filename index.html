@@ -5,33 +5,39 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jalan Jauh, a free Malaysian driving game</title>
-  <meta name="description" content="Drive 24 km from Tasik Kenyir over the Titiwangsa range to a sunset coast. Four cars, free, in your browser.">
+  <meta name="description" content="Drive 24 km from Tasik Kenyir over the Titiwangsa range to a sunset coast. Six cars, free, in your browser.">
   <meta name="theme-color" content="#4a3548">
   <link rel="canonical" href="https://jalan-jauh.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://jalan-jauh.vercel.app/">
   <meta property="og:title" content="Jalan Jauh">
-  <meta property="og:description" content="A free Malaysian driving game. 24 km, four cars, straight from your browser.">
+  <meta property="og:description" content="A free Malaysian driving game. 24 km, six cars, straight from your browser.">
   <meta property="og:image" content="https://jalan-jauh.vercel.app/landing/share.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A red Le Mans-style racing car on a coastal road at sunset">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='11' width='42' height='42' rx='6' transform='rotate(45 32 32)' fill='%23ffc400' stroke='%23000' stroke-width='3'/%3E%3Cpath d='M29 47V37c0-6 8-6 8-12v-4' fill='none' stroke='%23000' stroke-width='6'/%3E%3Cpath d='M28 23h18l-9-11z'/%3E%3C/svg%3E">
-  <link rel="preload" as="image" href="/landing/home-3.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
-  <link rel="preload" as="image" href="/landing/home-3-tall.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="preload" as="image" href="/landing/bay.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="preload" as="image" href="/landing/bay-tall.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
   <link rel="stylesheet" href="./src/landing/landing.css">
 </head>
 <body>
+  <canvas id="live" aria-hidden="true"></canvas>
   <main id="home" class="home">
     <picture>
-      <source id="home-wide" media="(min-aspect-ratio: 1/1)" srcset="/landing/home-3.webp">
-      <img id="home-photo" src="/landing/home-3-tall.webp" alt="Your car parked on the coast road at sunset, with a lighthouse ahead">
+      <source id="home-wide" media="(min-aspect-ratio: 1/1)" srcset="/landing/bay.webp">
+      <img id="home-photo" src="/landing/bay-tall.webp" alt="A jetty on the bay at sunset">
     </picture>
     <div class="title">
       <h1 tabindex="-1">Jalan Jauh</h1>
       <p>A 24 km drive across Malaysia, free in your browser.</p>
     </div>
+    <a class="ride" id="ride" href="#cars" aria-label="Choose another car">
+      <b id="ride-name">Halilintar LM</b>
+      <span><i id="ride-type">Le Mans prototype</i><i id="ride-paint">Vermilion</i></span>
+      <small id="ride-hint">Drag the car to spin it</small>
+    </a>
     <nav aria-label="Set up your drive">
       <a class="sign" href="#cars"><span>Car</span><b id="now-car">Halilintar LM</b></a>
       <a class="sign" href="#route"><span>Start from</span><b id="now-stage">Tasik Kenyir</b></a>
@@ -58,36 +64,54 @@
     </div>
     <div class="deck">
       <div class="pick" role="group" aria-label="Cars">
-        <button type="button" class="numberplate" data-car="3" aria-pressed="false">Halilintar LM</button>
-        <button type="button" class="numberplate" data-car="1" aria-pressed="false">Falco R</button>
-        <button type="button" class="numberplate" data-car="0" aria-pressed="false">Corsa 6S</button>
-        <button type="button" class="numberplate" data-car="2" aria-pressed="false">Strale 82</button>
-        <button type="button" class="numberplate" data-car="4" aria-pressed="false">Seladang X</button>
-        <button type="button" class="numberplate" data-car="5" aria-pressed="false">Keris Rally</button>
+        <button type="button" class="numberplate" data-car="3" data-type="Le Mans prototype" data-tint="1" aria-pressed="false">Halilintar LM</button>
+        <button type="button" class="numberplate" data-car="1" data-type="Naturally aspirated V10" data-tint="1" aria-pressed="false">Falco R</button>
+        <button type="button" class="numberplate" data-car="0" data-type="Twin-turbo flat six" data-tint="0" aria-pressed="false">Corsa 6S</button>
+        <button type="button" class="numberplate" data-car="2" data-type="Turbocharged V6" data-tint="3" aria-pressed="false">Strale 82</button>
+        <button type="button" class="numberplate" data-car="4" data-type="Turbo crossover" data-tint="7" aria-pressed="false">Seladang X</button>
+        <button type="button" class="numberplate" data-car="5" data-type="Rally hatchback" data-tint="2" aria-pressed="false">Keris Rally</button>
       </div>
       <div class="spec" data-car="3" hidden>
         <p>Le Mans-style racer, low and wide.</p>
-        <dl><div><dt>Engine</dt><dd>V10</dd></div><div><dt>Power</dt><dd>702 hp</dd></div><div><dt>Weight</dt><dd>1,430 kg</dd></div><div><dt>Top speed</dt><dd>335 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>702 hp</dd><meter min="0" max="100" value="93" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>335 km/h</dd><meter min="0" max="100" value="93" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,430 kg</dd><meter min="0" max="100" value="79" aria-hidden="true"></meter></div></dl>
       </div>
       <div class="spec" data-car="1" hidden>
         <p>The same V10 with a big rear wing and a digital dash.</p>
-        <dl><div><dt>Engine</dt><dd>V10</dd></div><div><dt>Power</dt><dd>702 hp</dd></div><div><dt>Weight</dt><dd>1,430 kg</dd></div><div><dt>Top speed</dt><dd>335 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>702 hp</dd><meter min="0" max="100" value="93" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>335 km/h</dd><meter min="0" max="100" value="93" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,430 kg</dd><meter min="0" max="100" value="79" aria-hidden="true"></meter></div></dl>
       </div>
       <div class="spec" data-car="0" hidden>
         <p>The easy all-rounder, with plenty of pull at any speed.</p>
-        <dl><div><dt>Engine</dt><dd>Twin-turbo flat six</dd></div><div><dt>Power</dt><dd>518 hp</dd></div><div><dt>Weight</dt><dd>1,510 kg</dd></div><div><dt>Top speed</dt><dd>305 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>518 hp</dd><meter min="0" max="100" value="64" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>305 km/h</dd><meter min="0" max="100" value="72" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>4 of 5</dd><meter min="0" max="100" value="80" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,510 kg</dd><meter min="0" max="100" value="89" aria-hidden="true"></meter></div></dl>
       </div>
       <div class="spec" data-car="2" hidden>
         <p>An eighties turbo. Light, quick to turn and a bit wild.</p>
-        <dl><div><dt>Engine</dt><dd>Turbocharged V6</dd></div><div><dt>Power</dt><dd>362 hp</dd></div><div><dt>Weight</dt><dd>1,150 kg</dd></div><div><dt>Top speed</dt><dd>278 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>362 hp</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>278 km/h</dd><meter min="0" max="100" value="54" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>2 of 5</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,150 kg</dd><meter min="0" max="100" value="44" aria-hidden="true"></meter></div></dl>
       </div>
       <div class="spec" data-car="4" hidden>
         <p>A family crossover with far more engine than it needs.</p>
-        <dl><div><dt>Engine</dt><dd>Twin-turbo flat six</dd></div><div><dt>Power</dt><dd>518 hp</dd></div><div><dt>Weight</dt><dd>1,510 kg</dd></div><div><dt>Top speed</dt><dd>305 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>518 hp</dd><meter min="0" max="100" value="64" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>305 km/h</dd><meter min="0" max="100" value="72" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>4 of 5</dd><meter min="0" max="100" value="80" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,510 kg</dd><meter min="0" max="100" value="89" aria-hidden="true"></meter></div></dl>
       </div>
       <div class="spec" data-car="5" hidden>
         <p>A wide-arched rally hatch. Light, quick to turn, happiest in the rain.</p>
-        <dl><div><dt>Engine</dt><dd>Turbocharged V6</dd></div><div><dt>Power</dt><dd>362 hp</dd></div><div><dt>Weight</dt><dd>1,150 kg</dd></div><div><dt>Top speed</dt><dd>278 km/h</dd></div></dl>
+        <dl><div><dt>Power</dt><dd>362 hp</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>278 km/h</dd><meter min="0" max="100" value="54" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>2 of 5</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,150 kg</dd><meter min="0" max="100" value="44" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="coat">
+        <div class="paints" role="group" aria-label="Colour">
+          <button type="button" data-paint="0" aria-pressed="false" aria-label="Titanium" title="Titanium" style="--c:#626a76"></button>
+          <button type="button" data-paint="1" aria-pressed="false" aria-label="Vermilion" title="Vermilion" style="--c:#ab1e0a"></button>
+          <button type="button" data-paint="2" aria-pressed="false" aria-label="Giallo" title="Giallo" style="--c:#f2a218"></button>
+          <button type="button" data-paint="3" aria-pressed="false" aria-label="Alpine" title="Alpine" style="--c:#0e5148"></button>
+          <button type="button" data-paint="4" aria-pressed="false" aria-label="Porcelain" title="Porcelain" style="--c:#d6d3cc"></button>
+          <button type="button" data-paint="5" aria-pressed="false" aria-label="Midnight" title="Midnight" style="--c:#15191f"></button>
+          <button type="button" data-paint="6" aria-pressed="false" aria-label="Riviera" title="Riviera" style="--c:#184e8a"></button>
+          <button type="button" data-paint="7" aria-pressed="false" aria-label="Barolo" title="Barolo" style="--c:#6f1223"></button>
+        </div>
+        <div class="stripes" role="group" aria-label="Livery">
+          <button type="button" data-livery="0" aria-pressed="false">Plain</button>
+          <button type="button" data-livery="1" aria-pressed="false">Twin stripe</button>
+          <button type="button" data-livery="2" aria-pressed="false">Targa</button>
+          <button type="button" data-livery="3" aria-pressed="false">Merdeka</button>
+        </div>
       </div>
       <a class="play" href="#home">Use this car</a>
     </div>

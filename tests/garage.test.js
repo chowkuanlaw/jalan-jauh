@@ -14,7 +14,7 @@ test('Every garage car has a chassis, a body, a mirror stand-in, a page entry an
     assert(colours[car.tint])
     assert.equal(car.power,lineup[chassisOf(i)].power)
     for(const end of ['','-lite'])assert(existsSync('public/models/'+modelOf(i)+end+'.car'))
-    assert(page.includes('<button type="button" class="numberplate" data-car="'+i+'" aria-pressed="false">'+car.name))
+    assert.match(page,new RegExp('<button type="button" class="numberplate" data-car="'+i+'" data-type="[^"]+" data-tint="'+car.tint+'" aria-pressed="false">'+car.name+'<'))
     for(const photo of ['car-'+i,'home-'+i,'home-'+i+'-tall'])assert(existsSync('public/landing/'+photo+'.webp'),photo)
   }
   assert.equal(new Set(garageCars.map(c=>c.name)).size,6)
