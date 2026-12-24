@@ -2,7 +2,7 @@ import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
-import {lineup} from './motor.js'
+import {lineup,chassisOf} from './motor.js'
 import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
 import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
@@ -40,12 +40,13 @@ export class Drive {
     // Optional CPU sampler shared with the wheel spray and sound. Takes
     // (lateral metres, distance metres), returns a 0..1 standing water mask.
     this.sampleWater=null
-    this.carId=0
+    this.carId=this.garage=0
     this.mode='drive'
     this.reset()
   }
-  select(i){
-    const changed=i!==this.carId
+  // The garage index picks the body, the chassis id everything physical.
+  select(i,body=i===chassisOf(this.garage)?this.garage:i){
+    const changed=i!==this.carId||body!==this.garage
     if(changed&&this.competing&&this.started&&!this.finished)return
     if(changed&&!this.racing){
       // A replacement body keeps the road position and wheel motion.
@@ -59,6 +60,7 @@ export class Drive {
       this.contact=null
     }
     this.carId=i
+    this.garage=body
     if(this.competing&&this.race)this.race.player.carId=i
     if(changed)resetRide(this)
     this.gear=1
@@ -70,7 +72,7 @@ export class Drive {
     const d=mode==='race'?0:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
-    Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
+    Object.assign(this,{mode,d,l:-1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
       started:false,finished:false,sector:stageAt(d),entry:d,passes:0,
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
@@ -93,7 +95,7 @@ export class Drive {
     this.penalty+=penalty
     // Search backwards, never skip metres of the timed course. Stay in
     // the forward lane and clear both wrecks and following traffic.
-    const l=this.pair?.host?-1.786:1.786
+    const l=this.pair&&!this.pair.host?1.786:-1.786
     let d=this.d
     for(let i=0;i<21;i++){
       const occupied=this.nearby.some(t=>{

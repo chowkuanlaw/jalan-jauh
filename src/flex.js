@@ -160,11 +160,12 @@ function floorAt(w,origin,up,travel,point){
 
 export function attachFlex(car){
   const {data,material,rims}=car
-  if(data.lite||!casings[data.id])return
+  const casing=data.variant===6?{lip:.338,stroke:.0068,front:.438}:casings[data.id]
+  if(data.lite||!casing)return
   if(car.updateFlex)return car.updateFlex
   const source=wheelShader(material.vertexShader)
   if(!source)return
-  const {lip,stroke,front}=casings[data.id]
+  const {lip,stroke,front}=casing
   const point=car.position.clone(),ground=new Float32Array(4)
   const patch=new Float32Array(4),spindle=new Float32Array(4),up=new Float32Array(3)
   material.vertexShader=source

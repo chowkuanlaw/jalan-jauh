@@ -105,20 +105,14 @@ test('Rear clamps stay within each plate silhouette on a 30 degree approach',()=
       assert(gap>.02,kind)
       fittings++
     }
-    assert(fittings>0)
+    assert(kind==='warning'||fittings>0)
   }
 })
 
-test('The alpine pole on the inside of a switchback leaves the warning visible',()=>{
-  const d=17314
+test('A road that never sees snow carries no depth poles',()=>{
   const b=new Batch()
-  markers(b,d)
-  assert(b.pos.length>0)
-  const p=roadPoint(d),a=heading(d)
-  for(let i=0;i<b.pos.length;i+=3){
-    const x=(b.pos[i]-p.x)*Math.cos(a)+(b.pos[i+2]-p.z)*Math.sin(a)
-    assert(x<0)
-  }
+  for(let d=16000;d<18400;d+=2)markers(b,d)
+  assert.equal(b.pos.length,0)
 })
 
 test('The single sign atlas has isolated gutters and outlines for every character',()=>{
@@ -133,7 +127,7 @@ test('The single sign atlas has isolated gutters and outlines for every characte
   let glyphs=0
   const c={fill(path){if(path)glyphs++}}
   for(const method of ['beginPath','moveTo','lineTo','arc','arcTo','bezierCurveTo','closePath',
-    'roundRect','fillRect','translate','scale','save','restore','stroke'])c[method]=()=>{}
+    'roundRect','fillRect','translate','scale','save','restore','stroke','rotate'])c[method]=()=>{}
   try{
     globalThis.document={createElement:()=>({getContext:()=>c})}
     globalThis.Path2D=class{constructor(path){assert.match(path,/^M/)}}

@@ -137,7 +137,7 @@ export class RoadPair {
   }
   frame(s,p,now,paused){
     const stamp=this.stamp=max(this.stamp+1,round(now))
-    const id=s.carId,order=p.designs[id]
+    const id=s.garage??s.carId,order=p.designs[id]
     const flags=(paused?1:0)|(s.wrecked?2:0)|(s.finished?4:0)|(s.reverseLight?8:0)|(this.safe>0?16:0)
     const tyres=s.ride?.burstMask||0
     let hits=this.pending

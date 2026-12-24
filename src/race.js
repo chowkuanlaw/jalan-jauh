@@ -7,11 +7,11 @@ import {LENGTH,clamp,curve,smooth} from './route.js'
 const {abs,cos,sin,max,min,sign,sqrt}=Math
 export const difficultyNames=['Club','Pro']
 export const raceGrid=[
-  {name:'G. Serra',carId:1,tint:1},
-  {name:'L. Riva',carId:0,tint:4},
-  {name:'N. Bellini',carId:2,tint:3},
-  {name:'M. Gallo',carId:1,tint:2},
-  {name:'A. Costa',carId:0,tint:6}
+  {name:'A. Zikri',carId:1,tint:1},
+  {name:'Wei Han',carId:0,tint:4},
+  {name:'K. Kumar',carId:2,tint:3},
+  {name:'Farah N.',carId:1,tint:2},
+  {name:'J. Anak Jugah',carId:0,tint:6}
 ]
 
 // Reaction time in s, throttle limit, cornering and braking acceleration

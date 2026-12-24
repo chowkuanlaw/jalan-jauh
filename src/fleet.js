@@ -2,7 +2,7 @@
 // swept chassis envelopes. Variant determines just the mesh, paint and roof.
 // Keep its random stream independent of the traffic and time-trial simulation.
 export const localVehicles=[
-  'Viaggio Livia Turismo','Viaggio Rocca Q4','Viaggio Borgo Furgone'
+  'Desa Livia Sedan','Desa Rocca SUV','Desa Borgo Van'
 ]
 const localPaint=[
   [0,4,0,5,6,7,3,5], [0,4,4,5,0,6,3,1], [4,4,2,6,1,3,4,4]

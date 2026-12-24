@@ -22,7 +22,7 @@ import {surfaceMaterials} from './surface.js'
 import {Landscape} from './landscape.js'
 import {corridor} from './road.js'
 import {RoadBands} from './road-bands.js'
-import {vehicleData,Motor,lineup} from './motor.js'
+import {vehicleData,Motor,garageCars,modelOf,RACER} from './motor.js'
 import {ContactTrails} from './contact-trails.js'
 import {Leaves} from './leaves.js'
 import {Rainfall} from './weather.js'
@@ -63,6 +63,8 @@ const defaultViews=[
   {z:-2.34,y:.76,tilt:.038,fov:65},
   {z:.18,y:1.105,tilt:.054,fov:64}
 ]
+// The low racer needs a bonnet camera above its long canopy.
+const racerBonnet={z:-1.02,y:1.2,tilt:.075,fov:64}
 function target(width,height,depth=false,mips=false,samples=0){
   return new T.WebGLRenderTarget(width,height,{
     generateMipmaps:mips,
@@ -212,11 +214,12 @@ export class Renderer {
   }
   model(id){
     if(this.data[id])return Promise.resolve(this.data[id])
-    if(!this.models.has(id))this.models.set(id,vehicleData(id).then(model=>this.data[id]=model)
+    if(!this.models.has(id))this.models.set(id,Promise.all([vehicleData(modelOf(id)),id===RACER?vehicleData(6,true):null])
+      .then(([model,light])=>{this.racerLight??=light;return this.data[id]=model})
       .finally(()=>this.models.delete(id)))
     return this.models.get(id)
   }
-  async changeCar(id,tint=lineup[id].tint){
+  async changeCar(id,tint=garageCars[id].tint){
     if(!this.data[id])await this.model(id)
     prepareCoachView(this.data[id])
     this.crashes?.reset()
@@ -249,7 +252,7 @@ export class Renderer {
       car.shell.add(z)
       car.cover=z
       // The puddle pass only needs a lighter silhouette.
-      const reflector=new Motor(this.trafficData[id],this.u,common,tint)
+      const reflector=new Motor(id===RACER?this.racerLight:this.trafficData[id],this.u,common,tint)
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}
@@ -444,7 +447,7 @@ export class Renderer {
   positionCamera(s,orbit){
     const {d,l,vel}=s
     const cam=this.camera,aspect=cam.aspect
-    const v=defaultViews[this.camIndex]
+    const v=this.camIndex===2&&this.car.data.variant===6?racerBonnet:defaultViews[this.camIndex]
     const glance=this.look.enabled&&!orbit
     const cutaway=!orbit&&!glance&&impactView(s)
     this.incident=!!cutaway

@@ -215,13 +215,18 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   // a fringe where it meets the sky.
   vec4 broad=textureLod(aretes,suv,1.71+passId*.55);
   vec3 ridge=mountain.rgb+clamp(mountain.rgb-broad.rgb,vec3(-.133),vec3(.133))*(.524*broad.a);
+  // Rainforest instead of alpine snow. Grade the whole range by its
+  // luminance, compressed so the former snow line leaves no edge.
+  float peak=dot(broad.rgb,vec3(.211,.714,.075))/max(.35,broad.a);
+  float form=dot(ridge-broad.rgb,vec3(.211,.714,.075));
+  ridge=mix(vec3(.10,.165,.12),vec3(.27,.37,.29),sat(.18+.55*peak))+vec3(.34,.42,.33)*clamp(form,-.12,.12);
   float summit=smoothstep(.044,.193,suv.y*.47-.051);
   float lit=dot(ridge,vec3(.211,.714,.075));
-  float snow=smoothstep(.503,.74,lit+.047*summit);
+  float snow=0.;
   float fluting=smoothstep(.045,.15,ridge.b-ridge.r+.082);
   vec3 shade=ridge*vec3(.744,.903,1.121)+vec3(.012,.036,.066)*(.601+.399*fluting);
   vec3 cornice=mix(ridge*vec3(.981,1.029,1.067),vec3(.932,.964,.993),.117);
-  ridge=mix(ridge,mix(shade,cornice,snow),(.291+.683*summit)*(1.-.468*dusk));
+  ridge=mix(ridge,mix(shade,cornice,snow),(.291+.283*summit)*(1.-.468*dusk));
   vec3 warm=vec3(1.,.59,.281)*cosSun;
   ridge=mix(ridge,ridge*vec3(.574,.547,.641)+warm*.29,dusk);
   ridge=mix(ridge,(ridge*.419+vec3(.183,.216,.254))*(1.-dusk*.25),sea);

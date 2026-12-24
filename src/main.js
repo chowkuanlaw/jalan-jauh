@@ -12,7 +12,7 @@ import {Trial} from './trial.js'
 import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
 import {Drive,TICK} from './drive.js'
-import {lineup,colours,paint} from './motor.js'
+import {garageCars,chassisOf,colours,paint} from './motor.js'
 import {clamp,tunnelShade,sections} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
@@ -24,18 +24,18 @@ const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
 const canvas=document.getElementById('world')
 const loader=document.getElementById('load')
-const saveKey='strada-passo-sera-1'
+const saveKey='jalan-jauh-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:3,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
-    muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
+    muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
   }
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -45,7 +45,7 @@ function settings(){
     }
   }
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
-  p.designs=lineup.map((_,i)=>designFor(data.designs?.[i]))
+  p.designs=garageCars.map((_,i)=>designFor(data.designs?.[i]))
   return p
 }
 function fatal(e){
@@ -99,11 +99,11 @@ export class Strada {
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Lago di Sera')
+    report(.97,'Ready at Tasik Kenyir')
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Lago di Sera')
+    report(1,'Ready at Tasik Kenyir')
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -151,8 +151,8 @@ export class Strada {
   installStudio(){
     const g=this.game,s=this.state
     g.scale=1;g.nature.density=1;g.resize()
-    window.show=(d=0,style='afternoon',view=0,orb=null,l=1.38)=>{
-      s.select(g.car.data.id)
+    window.show=(d=0,style='afternoon',view=0,orb=null,l=-1.38)=>{
+      s.select(g.car.data.id,s.garage)
       s.weather=g.rig.weather
       s.reset(d);s.l=l;s.lamps=tunnelShade(d)
       g.rig.style=style;g.camIndex=view
@@ -192,16 +192,16 @@ export class Strada {
     this.applyPrefs()
   }
   async select(id){
-    if(id===this.state.carId||(this.state.competing||this.state.racing)&&this.state.started)return
+    if(id===this.state.garage||(this.state.competing||this.state.racing)&&this.state.started)return
     await this.game.changeCar(id,this.prefs.paints[id])
-    this.state.select(id)
+    this.state.select(chassisOf(id),id)
     this.prefs.car=id
     this.applyDesign()
     this.save()
     this.invalidate()
   }
   applyDesign(){
-    const id=this.state.carId
+    const id=this.state.garage
     this.game.car.setPaint(this.prefs.paints[id])
     this.state.railPaint=paint(this.prefs.paints[id]).toArray()
     this.game.car.setDesign(this.prefs.designs[id])
@@ -283,7 +283,7 @@ export class Strada {
       if(!blob)throw new Error('Empty image')
       const a=document.createElement('a')
       a.href=URL.createObjectURL(blob)
-      a.download='Strada - '+name+' - '+Date.now()+'.png'
+      a.download='Jalan Jauh - '+name+' - '+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){

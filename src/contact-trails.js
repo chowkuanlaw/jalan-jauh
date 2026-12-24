@@ -182,7 +182,7 @@ export class ContactTrails{
     const vel=player?s.vel:s.speed
     const speed=abs(vel)
     const side=player?1:s.sign
-    const x=(data.offset+.034)*sign,z=rear?data.rear:data.front
+    const x=((data.tracks?.[rear?0:1]??data.offset)+.034)*sign,z=rear?data.rear:data.front
     const a=cos(s.yaw),b=sin(s.yaw)
     const d=s.d-side*(z*a+x*b)
     const l=s.l+side*(x*a-z*b)

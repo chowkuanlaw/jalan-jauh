@@ -6,6 +6,7 @@ import {designFor,gridDesign,liveryShader} from './livery.js'
 import {localVehicles} from './fleet.js'
 import {LENGTH} from './route.js'
 import {binary} from './asset.js'
+import {plateTexture,plateBoxes,plateRow} from './number-plates.js'
 import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
@@ -16,6 +17,12 @@ export const lineup = [
   {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
   {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
 ]
+// The fourth garage car is a separate body on the Falco R chassis, so the
+// physics, sound, cockpit and race tables keep their three measured cars.
+export const RACER=3
+export const garageCars=[...lineup,{...lineup[1],make:'Rimau',name:'Halilintar LM',type:'Le Mans prototype V10',base:1,tint:1}]
+export const chassisOf=i=>i===RACER?1:i
+export const modelOf=i=>i===RACER?6:i
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
@@ -52,8 +59,8 @@ export async function vehicleData(id,lite=false){
     return g
   }
   const variant=id
-  const label=localVehicles[id-3]??lineup[id]?.name
-  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+  const label=id===6?garageCars[RACER].name:localVehicles[id-3]??lineup[id]?.name
+  return prepareCalipers({id:id===6?1:id%3,variant,label,lite,offset,tracks:id===6?[.7445,.8291]:[offset,offset],radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
@@ -75,6 +82,9 @@ void main(){
 const fragmentShader=/*glsl*/`
 ${liveryShader}
 uniform vec3 paintRGB,tunnelHue;
+uniform sampler2D plateInk;
+uniform vec4 plateRear,plateFront;
+uniform float plateId;
 uniform float odometer,damp,rain;
 uniform sampler2D beads;
 uniform samplerCube probe;
@@ -122,6 +132,16 @@ void main(){
   float occ=vFinish.y;
   int m=int(vFinish.x+.5);
   vec3 base=finishColor(m);
+  // Malaysian number plates: white characters pressed on black.
+  if(vWheel.x<0.){
+    bool back=vLocal.z>0.;
+    vec4 region=back?plateRear:plateFront;
+    vec2 q=vec2((back?1.:-1.)*vLocal.x/(2.*region.w)+.5,(vLocal.y-region.x)/max(.001,region.y-region.x));
+    if(region.w>0.&&vLocal.z*sign(region.z)>abs(region.z)&&abs(vFace.z)>.35&&min(q.x,q.y)>0.&&max(q.x,q.y)<1.){
+      base=mix(vec3(.012),vec3(.93),textureLod(plateInk,vec2(q.x,(15.-plateId+q.y)/16.),clamp(log2(1100.*max(length(dFdx(vLocal)),length(dFdy(vLocal)))),0.,5.)).r);
+      m=11;occ=1.;
+    }
+  }
   #ifdef LITE
     // The light forging uses a single strip across the spoke instead
     // of separate machined and painted faces. Keep the steel disc bare.
@@ -356,6 +376,14 @@ void main(){
     color=color*(.591+.25*f)+(.061+.219*rim)*vec3(.41,.44,.68)*occ;
     color+=tint*(.48+1.69*lamps)*caustic;
   }
+  if(m==1&&wheelFinish.w==6.){
+    // Smoked cover over a pair of round projectors and a light blade.
+    vec2 q=vec2(abs(vLocal.x),vLocal.z);
+    float a=1.-smoothstep(.045,.075,length((q-vec2(.70,-1.55))*vec2(1.,.72)));
+    float b=1.-smoothstep(.045,.075,length((q-vec2(.60,-1.72))*vec2(1.,.72)));
+    color=mix(color,color*.42,.75);
+    color+=vec3(.80,.90,1.)*max(a,b)*(.34+1.7*lamps)+vec3(.35,.42,.5)*lamps*.22;
+  }
   if(m==10){
     if(vLocal.z< -1.38&&wheelFinish.w<2.5){
       // Narrow forward lobe, a slower roll-off on a raised lamp at
@@ -391,6 +419,11 @@ export class Motor extends T.Group{
     this.data=data
     const uniforms=this.params={...common,paintRGB:{value:paint(tint)},brake:{value:0},lamps:{value:0},reverse:{value:0},interiorShade:{value:1}}
     uniforms.coachFinish={value:new T.Vector4(0,0,0,data.id)}
+    const boxes=plateBoxes(data.variant)
+    uniforms.plateInk={value:plateTexture()}
+    uniforms.plateRear={value:new T.Vector4(...boxes[0])}
+    uniforms.plateFront={value:new T.Vector4(...boxes[1])}
+    uniforms.plateId={value:0}
     if(data.lite)uniforms.mirrorLamps={value:new T.Vector4(1,1,1,1)}
     if(!data.lite){
       uniforms.surfaceTag={value:.04}
@@ -408,7 +441,7 @@ export class Motor extends T.Group{
     for(const z of [data.rear,data.front]) for(const s of [-1,1]){
       const r=z>0?data.radius:data.frontRadius
       const obj=new T.Mesh(data.wheel,this.material)
-      obj.position.set(s*data.offset,r,z)
+      obj.position.set(s*(data.tracks?.[z>0?0:1]??data.offset),r,z)
       obj.userData.radius=r
       obj.userData.rideOffset=0
       obj.userData.hubShift=0
@@ -428,6 +461,7 @@ export class Motor extends T.Group{
     this.params.coachFinish.value.set(livery,clearcoat,rims,this.data.id)
   }
   poseTraffic(t,lamps,shutter=false){
+    this.params.plateId.value=plateRow(t)
     // Pooled cars may have come straight from a race or a different
     // starting slot. Reset the design in place without touching player
     // paint orders, damage uniforms or the common road materials.

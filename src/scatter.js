@@ -81,7 +81,7 @@ export function scatter(index){
     const autumn=id===1&&rng()<.24
     // Keep the ochre accents within the leaf pigment range at sunset.
     // The distributions use one draw each so all planted sites stay fixed.
-    const hue=autumn?u(1.169,1.356):u(.911,1.116)
+    const hue=u(.911,1.116)
     const phase=u(-3.7,3.7)
     // Gaps in the west canopy let shafts of sunlight cross the road.
     const clearance=Math.sin(d*.063+.019*l)+.418*Math.sin(.124*d-.098*l)

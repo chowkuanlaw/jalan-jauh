@@ -6,6 +6,7 @@ import {roadPoint,bridges,tunnels,towns,ranges,curve,random} from './route.js'
 // field shades the hillside, exposed rocks and their lower-cost reflections.
 export const alpineSurface=/*glsl*/`
 float highPass(vec3 p){
+  return 0.; // The Titiwangsa range stays green all year.
   float latitude=smoothstep(14460.,15740.,-p.z)*(1.-smoothstep(17450.,18890.,-p.z));
   return latitude*smoothstep(291.,362.,p.y);
 }
@@ -32,6 +33,7 @@ vec3 firn(float grain,float shade){
 `
 
 export function markerSite(d){
+  return false // Snow depth poles have no use here.
   if(d<16040||d>18336||d%34!==8||ranges(d,tunnels,14)||ranges(d,bridges,21)||ranges(d,towns,6))return false
   // Leave sight lines to the large warnings and the apex chevrons open.
   if(d%44===0)return false

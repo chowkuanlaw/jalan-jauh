@@ -1,6 +1,6 @@
 // Small, per-car paint orders. All measurements in the graphics below are
 // in metres in the car's undeformed Blender coordinates. No decal textures.
-export const liveries=['Plain','Twin stripe','Targa','Tricolore']
+export const liveries=['Plain','Twin stripe','Targa','Merdeka']
 export const finishes=['Gloss','Satin','Pearl']
 export const rims=['Factory','Silver','Bronze','Graphite']
 export const designOptions=[liveries,finishes,rims]
@@ -87,7 +87,7 @@ vec3 racingPaint(vec3 c,vec3 p){
   const vec3 white=vec3(.944,.923,.848);
   const vec3 black=vec3(.023,.032,.048);
   const vec3 brass=vec3(.925,.653,.238);
-  const vec3 green=vec3(.013,.427,.207);
+  const vec3 navy=vec3(.012,.055,.31);
   vec3 stripe=dot(c,vec3(.263,.656,.081))>.55?black:white;
   float x=abs(p.x),y=p.y,z=p.z;
   float livery=coachFinish.x;
@@ -122,7 +122,7 @@ vec3 racingPaint(vec3 c,vec3 p){
       w=.023;
       mask=inkBand(s,0.,w*1.5,aa)*smoothstep(.77,.85,x);
     }
-    vec3 tricolor=mix(green,white,smoothstep(-w*.5-aa,-w*.5+aa,s));
+    vec3 tricolor=mix(navy,white,smoothstep(-w*.5-aa,-w*.5+aa,s));
     tricolor=mix(tricolor,red,smoothstep(w*.5-aa,w*.5+aa,s));
     c=mix(c,tricolor,mask);
   }

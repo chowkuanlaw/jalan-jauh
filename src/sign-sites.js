@@ -36,7 +36,7 @@ function place(d,s,kind,cell,lower=null,mirror=false){
   const a=heading(d),p=roadPoint(d,x)
   // Aim the reflective face at the approach lane, particularly important
   // on reverse bends where the road tangent at the sign points away.
-  const approach=roadPoint(d-(kind==='chevron'?22:32),1.53)
+  const approach=roadPoint(d-(kind==='chevron'?22:32),-1.53)
   const rel=atan2(p.x-approach.x,approach.z-p.z)-a
   const delta=atan2(sin(rel),cos(rel))
   const yaw=a+clamp(delta*.84,-.424,.424)
@@ -68,7 +68,7 @@ function townBoard(n){
       const t=terrainHeight(d,s*7.36)-top
       const b=terrainHeight(d,s*5.6)-top
       const cost=.25*abs(end-110-d)/80+abs(t-b)*.19+abs(t)*.18+
-        Math.max(0,z-.9)*1.7+abs(curve(d-34))*23+(s<0?.117:0)
+        Math.max(0,z-.9)*1.7+abs(curve(d-34))*23+(s>0?.117:0)
       if(cost<score){score=cost;best=[d,s]}
     }
   }
@@ -77,14 +77,14 @@ function townBoard(n){
 // Skip advance-warning locations where a driver would have to see
 // through the hillside to read the lower plaque on the approach.
 function blindBend(d){
-  const eye=roadPoint(d-46,1.48,1.154),edge=roadPoint(d,5.32,1.16)
+  const eye=roadPoint(d-46,-1.48,1.154),edge=roadPoint(d,-5.32,1.16)
   const dx=edge.x-eye.x,dz=edge.z-eye.z
   for(let i=d-44;i<d;i+=2){
     const c=roadPoint(i),a=heading(i),u=cos(a),v=sin(a)
     const x=eye.x-c.x,z=eye.z-c.z
     const t=clamp((z*u-x*v)/(dx*v-dz*u),0,1)
     const l=(x+t*dx)*u+(z+t*dz)*v
-    if(l>4.6&&terrainHeight(i,l+.12)>eye.y+(edge.y-eye.y)*t-.181)return true
+    if(l<-4.6&&terrainHeight(i,l-.12)>eye.y+(edge.y-eye.y)*t-.181)return true
   }
   return false
 }
@@ -92,14 +92,14 @@ function survey(){
   for(const [i,[a]] of tunnels.entries()){
     for(let d=a-68;d>a-216;d-=2){
       if(outskirts(d)||sectionAt(d)<13)continue
-      place(d,1,'tunnel',7,tunnelCell(i))
+      place(d,-1,'tunnel',7,tunnelCell(i))
       break
     }
   }
   for(let i=1;i<=6;i++)townBoard(i)
   // Advance warnings identify a real sequence of bends. The inset at the
   // lakeside start is deliberately on the approach to the first S curve.
-  place(12,1,'warning',2,6)
+  place(12,-1,'warning',2,6)
   let last=12,lastRock=-Infinity,limit=0,posted=-Infinity
   for(let sample=104;sample<LENGTH-176;sample+=2){
     if(sample-last<275)continue
@@ -123,10 +123,10 @@ function survey(){
     if(entrance&&d<entrance[0]){
       // The blue warning is already in place. Leave the portal clear of
       // a bend symbol for a turn the driver would only meet underground.
-      place(d,1,'speed',4)
+      place(d,-1,'speed',4)
       limit=4;posted=d
     }else{
-      place(d,1,'warning',cell,lower,!rock&&first<0)
+      place(d,-1,'warning',cell,lower,!rock&&first<0)
       if(!repeat){limit=speed;posted=d}
       if(rock)lastRock=d
     }
@@ -165,7 +165,7 @@ for(const site of roadSigns){
   p.x+=side*site.half*cos(site.yaw)
   p.z+=side*site.half*sin(site.yaw)
   for(const span of [18,30,46]){
-    const eye=roadPoint(site.d-span,1.48)
+    const eye=roadPoint(site.d-span,-1.48)
     const vx=p.x-eye.x,vz=p.z-eye.z
     for(let d=site.d-span;d<=site.d+1;d++){
       const a=heading(d),cx=cos(a),cz=sin(a)

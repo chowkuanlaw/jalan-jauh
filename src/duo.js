@@ -2,10 +2,10 @@ import {PrivateLink,arrival,normalizeCode,roomText,validTicket} from './private-
 import {RoadPair,readFrame} from './road-pair.js'
 import {scanCode} from './invite-qr.js'
 import {sections,stageAt,STAGE,LENGTH,clamp} from './route.js'
-import {lineup} from './motor.js'
+import {lineup,chassisOf} from './motor.js'
 import {icon} from './icons.js'
 
-const hostStore='strada-host-v1',roomStore='strada-drive-v1'
+const hostStore='jalan-jauh-host-v1',roomStore='jalan-jauh-drive-v1'
 const $=id=>document.getElementById(id)
 const errors={
   request:'Check the invitation code and try again.',
@@ -25,7 +25,7 @@ function remember(area,name,value){
 const row=(action,label,art,primary=false)=>'<button data-action="duo-'+action+'" class="row duplex'+(primary?' entry':'')+'">'+
   icon(art)+'<span>'+label+'</span></button>'
 function pairCode(code){return '<strong class="pairCode">'+code.slice(0,2)+' '+code.slice(2)+'</strong>'}
-const offline='Open the online version of Strada to join a private drive.'
+const offline='Open the online version of Jalan Jauh to join a private drive.'
 export class Duo{
   constructor(app,staging=false){
     this.app=app
@@ -108,7 +108,7 @@ export class Duo{
     })
     this.refresh()
     try{
-      await l.begin(op,op==='create'?{host:this.host,replace,setup:{sector:this.sector,weather:p.weather,sky:p.sky,car:p.car}}:{})
+      await l.begin(op,op==='create'?{host:this.host,replace,setup:{sector:this.sector,weather:p.weather,sky:p.sky,car:chassisOf(p.car)}}:{})
       if(this.link!==l)return
       this.replace=false
       this.resume=l.identity
@@ -261,7 +261,7 @@ export class Duo{
       this.refresh(true);$('inviteUrl')?.select();return
     }
     if(name==='share'&&this.waiting){
-      try{await navigator.share({title:'Strada · Private drive',url:this.invitation})}
+      try{await navigator.share({title:'Jalan Jauh · Private drive',url:this.invitation})}
       catch(e){if(e.name!=='AbortError')return this.act('copy')}
       return
     }

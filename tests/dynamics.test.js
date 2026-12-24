@@ -45,21 +45,21 @@ test('A parked chassis stays quiet on a grade and cannot reverse through the sta
   const {s,get}=fixture({start:12911})
   advance(s,2.1)
   near(s.d,12911)
-  near(s.l,1.38)
+  near(s.l,-1.38)
   near(s.pitch,0)
   assert.equal(s.started,false)
   assert.equal(get('start').length,0)
   s.reset()
   advance(s,2,{brake:1,turn:1})
   assert.equal(s.d,0)
-  near(s.l,1.38)
+  near(s.l,-1.38)
   near(s.yaw,0)
   assert.equal(s.vel,0)
   assert.equal(s.gear,1)
   near(s.pitch,0)
   advance(s,2,{hand:1,turn:-1,throttle:1})
   near(s.d,0)
-  near(s.l,1.38)
+  near(s.l,-1.38)
   near(s.yaw,0)
   assert.ok(s.rpm>4000&&s.slip<.02)
 })
@@ -96,7 +96,7 @@ test('ABS preserves direction and wet tires require more distance on the same ro
       minPitch=min(minPitch,s.pitch)
     }
     assert.ok(s.vel<.02&&absPeak>.3&&minPitch<-.015)
-    assert.ok(abs(s.yaw)<.2&&abs(s.l-1.38)<1.25)
+    assert.ok(abs(s.yaw)<.2&&abs(s.l+1.38)<1.25)
     assert.equal(get('impact').length,0)
     return s.d-98
   }
@@ -231,7 +231,7 @@ test('A moving head-on crash never swaps lanes, and the repaired car can drive a
   s.updateTraffic(0)
   for(let step=0;step<620;step++){
     const d=s.d,l=s.l
-    s.tick({throttle:1,turn:.3})
+    s.tick({throttle:1,turn:-.3})
     assert.ok(hypot(s.d-d,s.l-l)<.35)
   }
   assert.equal(get('impact').filter(hit=>hit.critical).length,1)
@@ -320,8 +320,8 @@ test('Following traffic queues behind a stopped vehicle without touching it',()=
 test('Traffic responds to a stationary wreck independently of the player',()=>{
   const {s}=fixture({start:600,traffic:true})
   const [blocker,follower]=s.traffic
-  Object.assign(blocker,{d:s.d+68,speed:0,sign:1,l:2,rot:0,wrecked:true})
-  Object.assign(follower,{d:s.d+11,speed:22,sign:1,l:2,rot:0})
+  Object.assign(blocker,{d:s.d+68,speed:0,sign:1,l:-2,rot:0,wrecked:true})
+  Object.assign(follower,{d:s.d+11,speed:22,sign:1,l:-2,rot:0})
   s.traffic=[blocker,follower]
   s.updateTraffic(0)
   for(let i=0;i<2400;i++){

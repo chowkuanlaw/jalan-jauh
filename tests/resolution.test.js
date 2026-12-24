@@ -64,8 +64,8 @@ test('Mirror guard band encloses every projected asphalt triangle, including eye
   assert.equal(band([1,.41,1,1,.003,0,-1,-.6,1]),h)
   assert.equal(band([0,.999,1]),h)
 })
-test('First-run speed units are imperial, with a saved metric choice restored separately',()=>{
+test('First-run speed units are metric, with a saved imperial choice restored separately',()=>{
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
-  assert.match(main,/imperial:true/)
+  assert.match(main,/imperial:false/)
   assert.match(main,/typeof value==='boolean'&&typeof p\[key\]==='boolean'/)
 })

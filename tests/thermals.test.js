@@ -139,7 +139,7 @@ test('Turn radius, axle load and one-sided water produce independent temperature
   for(const speed of [0,33]){
     const s=rig(0,1)
     s.vel=speed
-    s.sampleWater=l=>Number(l>1.38)
+    s.sampleWater=l=>Number(l>-1.38)
     for(let i=0;i<100;i++)contact(s)
     for(const w of s.ride.wheels)w.rotorC=w.coreC=600
     ventilate(s,20,speed)
@@ -195,7 +195,7 @@ test('One overheated corner reduces its own brake work and produces a controlled
     stepBrakes(s,TICK,0,0,31,31,0,1,1,1)
     for(let i=0;i<42;i++)s.tick({brake:.83})
     assert.ok(wheels[hot].brakeJ<wheels[1-hot].brakeJ*.8)
-    assert.ok(abs(s.l-1.38)<.18&&!s.contact)
+    assert.ok(abs(s.l+1.38)<.18&&!s.contact)
     return s.yaw
   }
   for(let car=0;car<3;car++){

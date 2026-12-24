@@ -7,18 +7,18 @@ import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
-const MIN_LANE=1.866
+const MIN_LANE=-1.866 // Malaysia drives on the left
 
 function createCar(rng,d,dir){
   const id=Math.floor(rng()*3)
   const speed=15.71+rng()*7.45
   const variant=variantAt(id,d,dir)
   return {
-    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
+    id,variant,d,sign:dir,l:-dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
     wrecked:false,sideVel:0,yaw:0,rot:dir*speed*curve(d),steer:0,roll:0,pitch:0,
     engineDamage:0,tyreDamage:[0,0,0,0],
-    throttle:.16,targetSpeed:speed,targetLane:2.021*dir
+    throttle:.16,targetSpeed:speed,targetLane:-2.021*dir
   }
 }
 function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}
@@ -137,7 +137,7 @@ function plan(s){
       lane=max(lane,2.426)
     }
     t.targetSpeed=target
-    t.targetLane=lane*direction
+    t.targetLane=-lane*direction
   }
 }
 function passCandidate(s,blocked,grip){
@@ -161,7 +161,7 @@ function passCandidate(s,blocked,grip){
   const gain=pace-min(leader.speed,15.62)
   const duration=(leader.d-s.d+22)/max(1,gain)+3.71
   const free=duration*54.2+43
-  if(gain<6.4||free>766||s.l<1.3)return null
+  if(gain<6.4||free>766||s.l>-1.3)return null
   if(ranges(s.d,towns,252)&&!blocked.wrecked)return null
   for(const t of s.traffic){
     if(!t.active||t.sign>0||t===blocked)continue
@@ -182,13 +182,13 @@ function cruisePlan(s){
     }
   }
   // Reserve enough clear road for the outbound lane change, the entire
-  // pass and the return to the right. A stopped car can be passed slowly.
+  // pass and the return to the left. A stopped car can be passed slowly.
   if(s.passing){
     if(!s.passing.active||s.passing.d<s.d-17.4)s.passing=null
   }else if(blocked&&blocked.d-s.d<39&&(blocked.wrecked||s.vel>14&&s.d<LENGTH-410)){
     s.passing=passCandidate(s,blocked,limit)
   }
-  if(blocked&&(!s.passing||s.l>-.74)){
+  if(blocked&&(!s.passing||s.l<(s.passing.wrecked?1.4:.74))){
     const gap=blocked.d-s.d
     const margin=s.passing?(blocked.wrecked?7.2:11.2):17.2
     target=min(target,max(0,blocked.speed+(gap-margin)*.536))
@@ -201,7 +201,7 @@ export function cruiseControls(s,dt){
     cruisePlan(s)
     s.nextPlan=s.time+.112
   }
-  s.cruiseLane=damp(s.cruiseLane,s.passing?-1.881:1.886,2.27,dt)
+  s.cruiseLane=damp(s.cruiseLane,s.passing?(s.passing.wrecked?2.36:1.881):-1.886,2.27,dt)
   const deficit=s.cruiseTarget-s.vel
   const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)
   // A stationary obstacle needs a true stop while the passing lane is busy.

@@ -22,25 +22,22 @@ function frame(c,{w,h,r},d,fill){
   box(c,d,d,w-2*d,h-2*d,Math.max(.003,r-d),fill)
 }
 
-function warning(c,{w,h,r},cell){
-  // The press die and both rings of red ink use the same inset triangle.
-  // The apex travels twice the inset, keeping all three strokes parallel.
-  function triangle(d,fill){
-    const a=w/2,x=Math.sqrt(3)*d,y=h-d,rad=Math.max(.006,r-d)
-    c.beginPath();c.moveTo(a,y)
-    c.arcTo(x,y,a,2*d,rad)
-    c.arcTo(a,2*d,w-x,y,rad)
-    c.arcTo(w-x,y,x,y,rad)
-    c.closePath()
-    c.fillStyle=fill
-    c.fill()
-  }
-  triangle(0,white)
-  triangle(.016,red)
-  triangle(.105,white)
-  // Draw the pictogram on a 1000-unit die. Keep a clear white margin
-  // around the tip, even on the first sign in the low-resolution view.
-  c.scale(w/1000,w/1000)
+// Malaysian warning sign: a yellow diamond with a black border.
+function warning(c,{w,side,r},cell){
+  c.fillStyle=amber
+  c.fillRect(0,0,w,w)
+  c.save()
+  c.translate(w/2,w/2)
+  c.rotate(Math.PI/4)
+  const plate=(d,fill)=>{const a=side/2-d;box(c,-a,-a,2*a,2*a,Math.max(.006,r-d),fill)}
+  plate(.02,ink)
+  plate(.04,amber)
+  c.restore()
+  // Pictograms use a 1000-unit die, centred on the plate.
+  const size=cell===3?.86:1.24
+  c.translate(w/2,w/2)
+  c.scale(size*w/1000,size*w/1000)
+  c.translate(-502,cell===3?-540:-503)
   if(cell===3){
     // The scree falls from the uphill shoulder on the right of the pass.
     polygon(c,[[559,364],[758,710],[471,710],[564,641],[587,589],
@@ -111,12 +108,11 @@ function tunnel(c,sheet){
 function destination(c,sheet,name){
   const {h}=sheet
   frame(c,sheet,.027,blue)
-  // A single provincial shield, optical centre for each destination and
+  // A single route shield, optical centre for each destination and
   // an unmistakable through arrow. The long pass name gets two lines.
   box(c,.115,.194,.408,.476,.037,white)
   box(c,.132,.211,.374,.442,.023,'#104577')
-  roadType(c,'SP',.319,.329,.152,.288,white,12)
-  roadType(c,'24',.319,.535,.164,.288,white,11)
+    roadType(c,'24',.319,.432,.25,.3,white,11)
   const split=name.lastIndexOf(' ')
   if(name.length>13&&split>0){
     roadType(c,name.slice(0,split),1.405,h/2-.138,.207,1.56,white)
@@ -137,7 +133,7 @@ export function signage(){
   for(const {cell,kind,x,y,width,height,label,pad} of new Set(faces)){
     const sheet=kits[kind],{w,h}=sheet
     c.save()
-    c.fillStyle=kind==='chevron'?ink:kind==='speed'||kind==='warning'?red:kind==='distance'?white:blue
+    c.fillStyle=kind==='chevron'?ink:kind==='warning'?amber:kind==='speed'?red:kind==='distance'?white:blue
     c.fillRect(x,y,width,height)
     c.translate(x+pad,y+pad)
     c.scale((width-2*pad)/w,(height-2*pad)/h)

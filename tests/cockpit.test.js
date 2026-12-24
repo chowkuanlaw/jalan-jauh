@@ -1296,7 +1296,7 @@ test('Cockpit integration follows car pose, actual units, telemetry, rain phase,
       if(id===0)assert(at('64%',180,221)&&at(left,780,221))
       if(id===1)assert(at(left+(imperial?' mi':' km'),140,257))
       assert(nums.labels.some(t=>t[0]==='ABS')&&nums.labels.some(t=>t[0]==='TCS'))
-      assert(nav.labels.some(t=>t[0]===(id===2?'TRIP':'San Luca')))
+      assert(nav.labels.some(t=>t[0]===(id===2?'TRIP':'Kampung Muara')))
       assert.equal(controls.modelID.value,id)
       epsilon(controls.revs.value,state.rpm/state.maxRPM)
       epsilon(controls.driveLoad.value,.643)

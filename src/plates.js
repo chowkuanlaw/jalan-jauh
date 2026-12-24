@@ -2,17 +2,17 @@
 // full-screen textures. The game starts the instant WebGL is ready.
 import {asset} from './asset.js'
 export const plates=[
-  [2,'Starting grid','Lago di Sera',.47],
-  [8,'Verona Falco R','Passo delle Aquile',.73],
-  [5,'Verona Corsa 6S','Passo delle Aquile',.50],
-  [1,'Verona Falco R','Passo delle Aquile',.42],
-  [3,'Verona Corsa 6S','Passo delle Aquile',.56],
-  [6,'Verona Strale 82','Passo delle Aquile',.50],
-  [7,'Verona Falco R','Passo delle Aquile',.54],
-  [4,'Verona Corsa 6S','Passo delle Aquile',.57],
-  [9,'Verona Falco R','Passo delle Aquile',.51]
+  [2,'Starting line','Tasik Kenyir',0.35],
+  [5,'Rimau Halilintar LM','Tanjung Senja',0.45],
+  [6,'Verona Falco R','Banjaran Titiwangsa',0.6],
+  [4,'Rimau Halilintar LM','Kampung Muara',0.4],
+  [7,'Verona Strale 82','Tasik Kenyir',0.55],
+  [1,'Rimau Halilintar LM','Tasik Kenyir',0.4],
+  [8,'Verona Corsa 6S','Lembah Bertam',0.45],
+  [3,'Rimau Halilintar LM','Banjaran Titiwangsa',0.45],
+  [9,'Rimau Halilintar LM','Pantai Senja',0.45]
 ]
-const key='strada-passo-sera-plates'
+const key='jalan-jauh-plates'
 export function showPlates(loader){
   const frames=loader.querySelectorAll('.plate')
   const note=loader.querySelector('.photoNote')

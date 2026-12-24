@@ -76,6 +76,7 @@ test('Tyre shoulders clear the outer fenders under braking and full left or righ
     s.select(data.id)
     for(const [speed,turn,brake,steps] of [[46,0,1,80],[12,-1,.88,55],[12,1,.88,55]]){
       s.reset(0)
+      s.l=1.38
       s.vel=speed
       s.rpm=max(970,s.setRatio(true))
       s.assist='sport'
