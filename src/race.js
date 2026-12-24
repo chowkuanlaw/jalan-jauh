@@ -2,6 +2,7 @@ import {climate} from './climate.js'
 import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {lineup,paint} from './motor.js'
+import {NetCar} from './net-car.js'
 import {LENGTH,clamp,curve,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt}=Math
@@ -38,18 +39,18 @@ function weather(s,t){
 // Use the same engine, tyres, gearbox, brakes, active aero and suspension
 // as Drive. The speed alias exposes the ordinary traffic collision API.
 class Opponent {
-  constructor(s,i,level){
+  constructor(s,i,level,slot=i){
     const driver=this.driver=drivers[i]
     const entry=raceGrid[i]
     this.name=entry.name
-    this.grid=i+1
+    this.grid=slot+1
     this.variant=this.id=this.carId=entry.carId
     this.tint=entry.tint
     this.car=lineup[this.id]
     this.railPaint=paint(this.tint).toArray()
-    this.side=i%2?1:-1
+    this.side=slot%2?1:-1
     this.l=this.targetLane=this.lane=this.side*1.67
-    this.d=this.before=(2-(i>>1))*17.5
+    this.d=this.before=(2-(slot>>1))*17.5
     this.time=this.delay=this.travel=this.commit=0
     this.repairs=0
     // At most one pending independent collision per entrant. Cars outside
@@ -85,6 +86,7 @@ function entry(name,grid,carId,tint,d,car){
 
 export function resetRace(s){
   const level=s.difficulty===1?1:0
+  if(s.roomGrid){roomRace(s,level);return}
   const order=[]
   s.traffic=[]
   s.l=1.67
@@ -97,6 +99,33 @@ export function resetRace(s){
   order.push(player)
   s.race={order,player,difficulty:level,total:order.length,place:order.length,
     gap:order[0].d-s.d,ahead:0,behind:null,leaderGapTime:null,elapsed:0,nextPlan:0}
+}
+
+// A multiplayer grid. The host drives the computer cars. Every other car is
+// placed by the messages its owner sends.
+function roomRace(s,level){
+  const order=[]
+  let player
+  s.traffic=[]
+  for(const [slot,row] of s.roomGrid.entries()){
+    if(row.me){
+      s.l=(slot%2?1:-1)*1.67
+      s.d=(2-(slot>>1))*17.5
+      order.push(player=entry('You',slot+1,s.carId,null,s.d,null))
+      continue
+    }
+    const t=row.drive?Object.assign(new Opponent(s,slot%drivers.length,level,slot),{name:row.n,owner:row.id}):new NetCar(row,slot)
+    s.traffic.push(t)
+    order.push({...entry(t.name,t.grid,t.id,t.tint,t.d,t),garage:row.g})
+  }
+  s.race={room:true,order,player,difficulty:level,total:order.length,place:player.grid,
+    gap:0,ahead:0,behind:null,leaderGapTime:null,elapsed:0,nextPlan:0}
+}
+
+// The race goes on for the others once this player has crossed the line.
+export function raceAfterFinish(s,dt){
+  if(dt)stepRace(s,dt)
+  scoreRace(s,s.d,dt)
 }
 
 // Look ahead far enough to brake for the next turn. Braking distance
@@ -284,7 +313,7 @@ export function stepRace(s,dt){
   if(r.elapsed>=r.nextPlan){
     r.nextPlan=r.elapsed+.078
     for(const row of r.order){
-      if(row.player||row.finishTime!=null)continue
+      if(row.player||row.finishTime!=null||row.car.net)continue
       weather(s,row.car)
       plan(s,row.car)
     }
@@ -294,17 +323,20 @@ export function stepRace(s,dt){
     if(!t.active)continue
     t.before=t.d
     t.time=r.elapsed+dt
-    if(t.finished)runOff(t,dt)
+    if(t.net)t.step(dt)
+    else if(t.finished)runOff(t,dt)
     else navigate(t,dt)
   }
   // Opponents remain fully simulated even kilometres outside the camera.
   for(let i=0;i<list.length;i++){
     const t=list[i]
-    if(t.finished)continue
+    if(t.finished||t.net&&!t.solid)continue
     for(let j=0;j<i;j++){
       const b=list[j]
+      if(t.net&&b.net||b.net&&!b.solid)continue
       if(!b.finished&&abs(t.d-b.d)<5.5)vehicleContact(b,t,false)
     }
+    if(t.net)continue
     barrierContact(t,false,s.rails)
     suspension(t,dt)
   }
@@ -342,7 +374,8 @@ export function scoreRace(s,before,dt){
   const r=s.race,order=r.order
   for(const row of order){
     const t=row.car||s
-    if(row.finishTime!=null)continue
+    // Another driver's result comes from their own clock.
+    if(row.finishTime!=null||t.net)continue
     if(t.d>=LENGTH&&!t.wrecked){
       row.finishTime=crossing(t,row.player?before:t.before,r.elapsed,dt)
       if(!row.player){
@@ -354,7 +387,8 @@ export function scoreRace(s,before,dt){
   r.elapsed+=dt
   standings(s)
   if(r.player.finishTime!=null){
-    r.elapsed=s.runTime=r.player.finishTime
+    s.runTime=r.player.finishTime
+    if(!r.room)r.elapsed=s.runTime
     r.leaderGapTime=max(0,s.runTime-order[0].finishTime)
   }
   for(const t of s.traffic){

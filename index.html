@@ -36,6 +36,7 @@
       <a class="sign" href="#cars"><span>Car</span><b id="now-car">Halilintar LM</b></a>
       <a class="sign" href="#route"><span>Start from</span><b id="now-stage">Tasik Kenyir</b></a>
       <a class="sign" href="#mode"><span>Mode</span><b id="now-mode">Free drive</b></a>
+      <a class="sign" href="#friends"><span>Multiplayer</span><b>Race with friends</b></a>
       <a class="sign small" href="#controls">Controls</a>
       <a class="sign small" href="#about">About</a>
     </nav>
@@ -84,7 +85,7 @@
     <img class="fill" id="stage-photo" alt="">
     <div class="board">
       <ol>
-        <li><button type="button" data-stage="0" data-text="Lakeside bends, with an old fort and sailing boats out on the water." aria-pressed="false"><span>Tasik Kenyir</span><span>0 km</span></button></li>
+        <li><button type="button" data-stage="0" data-text="Lakeside bends, with an istana on its island and boats out on the water." aria-pressed="false"><span>Tasik Kenyir</span><span>0 km</span></button></li>
         <li><button type="button" data-stage="1" data-text="Deep forest, with a river running beside the road." aria-pressed="false"><span>Hutan Belum</span><span>4 km</span></button></li>
         <li><button type="button" data-stage="2" data-text="Slow down past the shophouses, the surau and the harbour." aria-pressed="false"><span>Kampung Muara</span><span>8 km</span></button></li>
         <li><button type="button" data-stage="3" data-text="Climb out of the trees and cross the high viaduct." aria-pressed="false"><span>Lembah Bertam</span><span>12 km</span></button></li>
@@ -106,6 +107,23 @@
       <button type="button" data-mode="drive" aria-pressed="false"><img data-src="/landing/mode-drive.webp" alt=""><b>Free drive</b><span>Cruise with the traffic, starting from any stage. Stop whenever you like.</span></button>
       <button type="button" data-mode="race" aria-pressed="false"><img data-src="/landing/mode-race.webp" alt=""><b>Race</b><span>Five rivals, from Tasik Kenyir to the lighthouse. Always the full 24 km.</span></button>
       <button type="button" data-mode="trial" aria-pressed="false"><img data-src="/landing/mode-trial.webp" alt=""><b>Time trial</b><span>The full 24 km alone against the clock, chasing your own best run.</span></button>
+    </div>
+  </section>
+  <section class="page friends" id="friends" aria-labelledby="friends-title" hidden>
+    <header><a class="back" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Back</a><h2 id="friends-title" tabindex="-1">Race with friends</h2></header>
+    <img class="fill" data-src="/landing/mode-race.webp" alt="">
+    <div class="board">
+      <p>Up to six drivers on the full 24 km. Computer cars fill the empty places.</p>
+      <label for="driver">Your name</label>
+      <input id="driver" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Driver">
+      <a class="play" id="quick" href="/play?room=quick">Quick match</a>
+      <a class="play plain" id="create" href="/play?room=new">Create a room</a>
+      <form id="join">
+        <label for="code">Have a room code?</label>
+        <input id="code" maxlength="40" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <button class="play plain">Join</button>
+        <p id="join-note" role="status"></p>
+      </form>
     </div>
   </section>
   <section class="page controls" id="controls" aria-labelledby="controls-title" hidden>

@@ -47,7 +47,13 @@ npm run build    # production files in dist/
 npm test         # 400 checks
 ```
 
-`npm run build` makes a static site. The private two-player drive needs the original server and is not part of this version.
+`npm run build` makes a static site. 
+
+## Multiplayer
+
+Up to six drivers race the full 24 km in one room. Choose **Multiplayer** on the first page or in the game menu, then use Quick match, make a room and share its code or link, or type a friend's code. Computer cars fill the empty places if the host wants them.
+
+Rooms use [Supabase Realtime](https://supabase.com/docs/guides/realtime) broadcast messages. No database table is read or written. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the public browser key) in the Vercel project and redeploy. To try rooms without a server, open two tabs of one browser with `#local` at the end of the address.
 
 ## Credits
 

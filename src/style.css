@@ -420,3 +420,18 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  .garage .dataRows span{font-size:11px;letter-spacing:.04em}
  :is(.garage,.workshop) .row{min-height:clamp(38px,5.25vh,56px)}
 }
+
+#nameTags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#nameTags span{position:absolute;left:0;top:0;padding:.22em .6em .26em;border-radius:3px;background:#0a1015b8;color:#fff;font-size:13px;font-weight:550;white-space:nowrap;border-bottom:3px solid var(--paint)}
+.roomField{font:inherit;font-weight:530;font-size:max(16px,1.1em);background:#d7e8f411;color:#fff;user-select:text;touch-action:manipulation;min-height:max(2.7em,46px);outline:0;padding:.1em .72em;margin:.45em 0 .7em;border:1px solid #d5e0e85c;border-radius:4px;width:100%}
+.roomField:focus{border-color:var(--gold);background:#030608c4}
+.roomField::placeholder{color:#b9c9d3a6}
+.roomGap{margin-top:1.4em}
+#overlay .roomCode.big{font-size:2.5em;color:#ffca59;letter-spacing:.12em;margin:.05em 0 0}
+.roster{list-style:none;margin:.4em 0 1em;padding:0}
+.roster li{display:grid;grid-template-columns:auto 1fr auto auto;gap:.75em;align-items:center;min-height:2.5em;border-bottom:1px solid #ffffff1c}
+.roster i{width:.8em;height:.8em;border-radius:2px;background:var(--paint);outline:1px solid #fff5}
+.roster b{font-weight:560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roster span{color:#c1ced4;font-size:.9em;white-space:nowrap}
+.roster em{font-style:normal;font-size:.9em;min-width:5em;text-align:right;color:#aebbc2}
+.roster em.on{color:var(--gold)}

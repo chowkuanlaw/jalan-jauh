@@ -53,7 +53,7 @@ h2{font-size:clamp(1.35rem,min(3.4vw,5.4vh),2.5rem);line-height:1.1;font-weight:
 .stand img,.fill{object-fit:cover}
 .stand img{position:absolute;inset:0;width:100%;height:100%;object-position:50% 60%;opacity:0;transition:opacity .28s}
 .stand img.on{opacity:1}
-.cars::before,.route::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgb(12 14 16/.78),transparent 24%,transparent 52%,rgb(12 14 16/.9) 86%)}
+.cars::before,.route::before,.friends::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgb(12 14 16/.78),transparent 24%,transparent 52%,rgb(12 14 16/.9) 86%)}
 .deck{margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--gap) clamp(1rem,3vw,3rem);align-items:end}
 .pick{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 .numberplate{padding:.5em .85em .36em;background:#000;font-size:clamp(1rem,1.2em,1.35rem);font-weight:800;line-height:1.2;letter-spacing:.02em;border-radius:5px;box-shadow:0 0 0 2px #fff}
@@ -74,6 +74,18 @@ h2{font-size:clamp(1.35rem,min(3.4vw,5.4vh),2.5rem);line-height:1.1;font-weight:
 .board svg{flex:none;width:100%;height:clamp(34px,9vh,84px)}
 .hill{fill:#6d9bd6}.now{fill:var(--yellow)}
 .board p{min-height:2.9em}
+
+.friends .board p{min-height:0}
+.friends label{font-weight:700;line-height:1.2}
+.friends input{width:100%;min-width:0;padding:.5em .7em .4em;font:inherit;font-size:1.15em;font-weight:700;color:var(--board);background:#fff;border:0;border-radius:8px}
+.friends input::placeholder{color:#5b6472;font-weight:500}
+.friends input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.play.plain{color:#fff;background:var(--board);box-shadow:inset 0 0 0 2px #fff}
+.play.plain:hover{background:var(--board-lift);box-shadow:inset 0 0 0 4px #fff}
+#join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem .6rem;margin-top:.3rem}
+#join label,#join p{grid-column:1/-1}
+#join .play{font-size:1.15rem}
+#join-note:empty{display:none}
 
 .modes{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.6vw,22px);margin-top:clamp(12px,3vh,30px)}
 .modes button{display:flex;flex-direction:column;justify-content:flex-end;gap:.3em;padding:clamp(.9rem,2vw,1.8rem);text-align:left;border-radius:12px;position:relative;overflow:hidden;isolation:isolate}
@@ -103,7 +115,7 @@ kbd{display:inline-block;min-width:2em;padding:.24em .55em .06em;text-align:cent
   .home::before{background:linear-gradient(rgb(30 17 28/.72),transparent 40%,transparent 50%,var(--dusk) 73%)}
   h1{font-size:clamp(2.9rem,min(17.5vw,11vh),7rem)}
   nav{width:100%}
-  nav .sign:nth-child(2),nav .sign:nth-child(3){grid-column:auto}
+  nav .sign:nth-child(-n+4){grid-column:auto}
   .sign b{font-size:1.14em}
   .go{text-align:center}
   .go .play{font-size:clamp(1.7rem,4.6vh,2.6rem)}
@@ -112,7 +124,7 @@ kbd{display:inline-block;min-width:2em;padding:.24em .55em .06em;text-align:cent
   .stand{inset:0 0 auto;height:66%}
   .cars::before{background:linear-gradient(rgb(12 14 16/.7),transparent 18%,transparent 40%,var(--night) 66%)}
   .fill{inset:0 0 auto;height:48%}
-  .route::before{background:linear-gradient(rgb(12 14 16/.72),transparent 20%,transparent 34%,var(--night) 48%)}
+  .route::before,.friends::before{background:linear-gradient(rgb(12 14 16/.72),transparent 20%,transparent 34%,var(--night) 48%)}
   .board{margin-bottom:0;width:min(34rem,100%);margin-inline:auto}
   .modes{grid-template:repeat(3,minmax(0,1fr))/minmax(0,1fr)}
   .keys{grid-template-columns:minmax(0,1fr)}
@@ -122,11 +134,11 @@ kbd{display:inline-block;min-width:2em;padding:.24em .55em .06em;text-align:cent
   :root{font-size:14px}
   .title p{display:none}
   nav{width:min(33rem,62vw);grid-template-columns:repeat(6,1fr)}
-  .sign{grid-column:span 2;padding-inline:.9rem}
+  .sign{grid-column:span 3;padding-inline:.9rem}
   .sign.small{grid-column:span 3}
   .sign b{font-size:1.08em}
   .board{gap:.3rem;padding:.9rem 1.3rem;width:min(25rem,52vw)}
-  .board svg,.board p{display:none}
+  .board svg,.board>p{display:none}
   .board .play{font-size:1.05rem}
   .board li button{padding-block:.2rem .05rem;font-size:1.08em}
   .words{gap:.5rem;font-size:1em;max-width:none}

@@ -34,6 +34,8 @@ function render(){
   if(mode!=='drive')q.set('mode',mode)
   else if(stage!=='0')q.set('stage',stage)
   $('play').href='/play?'+q
+  $('quick').href='/play?room=quick&car='+car
+  $('create').href='/play?room=new&car='+car
   press('.numberplate','car',car);press('[data-stage]','stage',stage);press('[data-mode]','mode',mode)
   for(const spec of all('.spec'))spec.hidden=spec.dataset.car!==car
   for(const img of all('.stand img'))img.classList.toggle('on',img.dataset.car===car)
@@ -78,6 +80,15 @@ function device(name){
 }
 for(const b of all('.tabs button'))b.addEventListener('click',()=>device(b.dataset.device))
 device(matchMedia('(pointer:coarse)').matches?'touch':'keys')
+const driver=$('driver')
+try{driver.value=localStorage.getItem('jalan-jauh-name')??''}catch{}
+driver.addEventListener('input',()=>{try{localStorage.setItem('jalan-jauh-name',driver.value.trim())}catch{}})
+$('join').addEventListener('submit',e=>{
+  e.preventDefault()
+  const code=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(-5)
+  if(/^[A-HJ-NP-Z2-9]{5}$/.test(code))location.href='/play?room='+code+'&car='+pick.car
+  else{$('join-note').textContent='Enter the 5 characters of the room code.';$('code').focus()}
+})
 addEventListener('keydown',e=>{
   if(e.key==='Escape'&&home.hidden)location.hash='#home'
   else if(e.key==='Enter'&&!home.hidden&&!e.target.closest?.('a,button'))$('play').click()

@@ -465,7 +465,7 @@ export class Motor extends T.Group{
     // Pooled cars may have come straight from a race or a different
     // starting slot. Reset the design in place without touching player
     // paint orders, damage uniforms or the common road materials.
-    const design=t.remote?t.design:gridDesign(t.grid)
+    const design=t.remote||t.net?t.design:gridDesign(t.grid)
     if(t.remote&&t.tint!==this.partnerTint){
       this.setPaint(t.tint)
       this.partnerTint=t.tint

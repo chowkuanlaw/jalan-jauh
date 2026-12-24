@@ -22,7 +22,7 @@ export function raceTable(s,p){
     rows.map((r,i)=>{
       const tint=r.player?p.paints[s.garage??s.carId]:r.tint
       return '<tr'+(r.player?' class="playerRow"':'')+'><td>'+(i+1)+'</td><th scope="row">'+r.name+'</th>'+
-        '<td><i style="--paint:'+colours[tint][1]+'"></i>'+(r.player?garageCars[s.garage??s.carId]:lineup[r.carId]).name+'</td>'+
+        '<td><i style="--paint:'+colours[tint][1]+'"></i>'+(r.player?garageCars[s.garage??s.carId]:garageCars[r.garage??r.carId]).name+'</td>'+
         (grid?'':'<td>'+gap(r)+'</td>')+'</tr>'
     }).join('')+'</tbody></table>'
 }

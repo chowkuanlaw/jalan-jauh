@@ -214,11 +214,20 @@ export class Renderer {
   }
   model(id){
     if(this.data[id])return Promise.resolve(this.data[id])
-    if(!this.models.has(id))this.models.set(id,Promise.all([vehicleData(modelOf(id)),id===RACER?vehicleData(6,true):null])
-      .then(([model,light])=>{this.racerLight??=light;return this.data[id]=model})
+    if(!this.models.has(id))this.models.set(id,Promise.all([vehicleData(modelOf(id)),this.lightModel(modelOf(id))])
+      .then(([model])=>{return this.data[id]=model})
       .finally(()=>this.models.delete(id)))
     return this.models.get(id)
   }
+  // The road's own fleet arrives with the first load. Lighter bodies of the
+  // other garage cars are fetched when a car needs its reflection or a rival.
+  lightModel(v){
+    if(this.trafficData[v])return this.trafficData[v]
+    this.lights??=new Map()
+    if(!this.lights.has(v))this.lights.set(v,vehicleData(v,true).then(m=>{this.standby[v]=[];return this.trafficData[v]=m}).finally(()=>this.lights.delete(v)))
+    return this.lights.get(v)
+  }
+  lightModels(garage){for(const id of new Set(garage))Promise.resolve(this.lightModel(modelOf(id))).catch(()=>{})}
   async changeCar(id,tint=garageCars[id].tint){
     if(!this.data[id])await this.model(id)
     prepareCoachView(this.data[id])
@@ -252,7 +261,7 @@ export class Renderer {
       car.shell.add(z)
       car.cover=z
       // The puddle pass only needs a lighter silhouette.
-      const reflector=new Motor(id===RACER?this.racerLight:this.trafficData[id],this.u,common,tint)
+      const reflector=new Motor(this.trafficData[modelOf(id)],this.u,common,tint)
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}
@@ -409,13 +418,20 @@ export class Renderer {
       if(!visible(t))continue
       let car=cars.get(t)
       const partner=t.remote?this.partner(t):null
+      // A stand-in body gives way once the right one has arrived.
+      if(t.net&&car&&car.data.variant!==t.variant&&this.trafficData[t.variant]){
+        this.standby[car.data.variant].push(car)
+        car.removeFromParent();cars.delete(t)
+        car=null
+      }
       if(partner&&car?.data.lite&&!car.panelDamage){
         car.removeFromParent()
         this.standby[t.id].push(car)
         car=null
       }
       if(!car){
-        const index=fleetKey(t)
+        let index=fleetKey(t)
+        if(!this.trafficData[index])index=t.id
         car=partner||this.standby[index].pop()||new Motor(this.trafficData[index],this.u,common,t.tint)
         car.setPaint(t.tint)
         car.traverse(o=>o.layers.set(5))

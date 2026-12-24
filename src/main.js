@@ -18,6 +18,7 @@ import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
 import {Duo} from './duo.js'
+import {Room,roomCode} from './room.js'
 import {AudioDirector,tracks} from './audio.js'
 
 const params=new URLSearchParams(location.search)
@@ -72,6 +73,7 @@ export class Strada {
     this.input=new Input(this)
     this.menu=new Menu(this)
     this.duo=new Duo(this,staging)
+    this.room=new Room(this,staging)
     this.hideHud=false
     this.record=false
     this.fps=0
@@ -116,7 +118,13 @@ export class Strada {
     this.duo.ready()
     if(!staging){
       const mode=params.get('mode')
-      if(mode==='race'||mode==='trial')this.restart(0,mode)
+      const room=params.get('room')
+      if(room){
+        this.menu.show('lobby')
+        if(room==='quick')this.room.quick()
+        else if(room==='new')this.room.act('create')
+        else if(roomCode(room))this.room.enter(roomCode(room),false)
+      }else if(mode==='race'||mode==='trial')this.restart(0,mode)
       else if(/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
     }
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
@@ -180,7 +188,7 @@ export class Strada {
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
   restart(distance=0,mode=this.state.mode){
-    this.state.difficulty=this.prefs.difficulty
+    this.state.difficulty=this.room.active?this.room.setup.difficulty:this.prefs.difficulty
     this.state.reset(distance,mode)
     this.journey.begin(this.state)
     this.trial.start(this.state)
@@ -236,14 +244,14 @@ export class Strada {
   }
   applyPrefs(){
     const p=this.prefs,g=this.game,s=this.state
-    const light=s.pair&&this.duo.setup||p
+    const light=this.room.active&&this.room.setup||s.pair&&this.duo.setup||p
     const style=['journey','afternoon','sunset'][light.sky]
     if(g.rig.style!==style||g.rig.weather!==light.weather)g.force=true
     s.weather=g.rig.weather=light.weather
     climate(s,light.weather,s.d)
     g.rig.style=style
     g.camIndex=p.camera;g.motion=p.motion
-    if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
+    if(s.pair||this.room.active||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
     g.cockpit.hands=p.hands
     this.quality()
@@ -307,6 +315,7 @@ export class Strada {
   // picked up again from Saved drive. Events and private drives ask first.
   leave(){
     if(this.state.pair)this.duo.disconnect()
+    if(this.room.active)this.room.say({ev:'bye',h:this.room.host?1:0})
     location.assign('./')
   }
   action(name){
@@ -358,7 +367,7 @@ export class Strada {
     if(type==='blowout')this.input.feedback.blowout()
     if(type==='impact'){
       hud.expire(Infinity)
-      if(data.critical)s.incident=captureImpact(s,data,!s.pair&&this.prefs.cinematic&&!this.reducedMotion.matches)
+      if(data.critical)s.incident=captureImpact(s,data,!s.pair&&!this.room.active&&this.prefs.cinematic&&!this.reducedMotion.matches)
       this.input.feedback.impact(data)
       g.crashes.impact(data)
       g.cockpit.impact?.(data)
@@ -420,10 +429,14 @@ export class Strada {
     this.last=now
     const input=this.input.read()
     if(s.pair)this.duo.tickGate()
+    this.room.gate()
+    // A shared race never waits for one driver's menu.
+    const live=this.room.racing
+    if(live&&this.menu.page)for(const k of ['throttle','turn','brake','hand'])input[k]=0
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
-    const still=!!this.menu.page||parked||this.duo.locked
+    const still=!!this.menu.page&&!live||parked&&!live||this.duo.locked||this.room.locked
     if(this.still!==still){
       this.still=still
       this.dirty=true
@@ -433,6 +446,7 @@ export class Strada {
     }
     if(!still){
       this.step+=clamp(seconds,0,.1)
+      if(live)this.room.sync()
       while(this.step>=TICK&&!s.finished){
         const budget=TICK/impactRate(s)
         if(this.step<budget)break
@@ -442,10 +456,11 @@ export class Strada {
         if(s.racing)this.trial.tick(s)
         if(s.wrecked&&s.wreckTime>wreckDuration)s.recover()
       }
+      if(live)this.room.after(seconds)
       this.journey.checkpoint(s)
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pair||live||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
