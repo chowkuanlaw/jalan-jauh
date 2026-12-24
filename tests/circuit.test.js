@@ -72,3 +72,15 @@ test('a Grand Prix car meets five others, and laps much faster',()=>{
   }
   assert.ok(s.finished&&s.runTime>105&&s.runTime<140,s.runTime);assert.ok(top>290)
 })
+test('a Grand Prix car can hit the barrier and be repaired',()=>{
+  for(const hit of ['wall','tap']){
+    const s=new Drive();s.weather=0;s.select(1,12);s.reset(400,'drive');s.started=true;s.vel=70
+    if(hit==='tap')s.impact(17,1);else{s.l=5;s.yaw=.5}
+    for(let i=0;i<900;i++){
+      s.tick({throttle:.5,brake:0,turn:hit==='wall'&&i<60?1:0,hand:0})
+      if(s.wrecked&&s.wreckTime>4)s.recover()
+      assert.ok([s.d,s.l,s.vel,s.yaw,s.rpm,s.engineDamage].every(Number.isFinite),hit+' '+i)
+      assert.ok(Math.abs(s.l)<r.wallAt(s.d,Math.sign(s.l))+.2)
+    }
+  }
+})

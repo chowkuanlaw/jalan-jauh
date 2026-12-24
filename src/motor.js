@@ -27,7 +27,7 @@ const bodies=[
   {base:2,model:8,make:'Keris',name:'Keris Rally',type:'Rally hatchback',year:'2009',tint:2},
   // Grand Prix cars. They share one specification, so the driver decides.
   ...[['Naga',9,'2023',3],['Helang',10,'2023',1],['Todak',11,'2023',6],['Lebah',12,'2023',2],['Badak',13,'2026',4],['Kilat',14,'2026',0],['Gagak',15,'2026',7]]
-    .map(([name,model,year,tint])=>({base:1,model,make:name,name:name+' GP',type:'Grand Prix car',year,tint,formula:true,power:1000,weight:830,speed:345,grip:1.34}))
+    .map(([name,model,year,tint])=>({base:1,model,make:name,name:name+' GP',type:'Grand Prix car',year,tint,formula:true,power:1000,weight:830,speed:345,grip:1.34,edge:.98}))
 ]
 export const grandPrixCar=bodies.find(b=>b.formula)
 // Second colour and its layout on the bodywork, by model.
