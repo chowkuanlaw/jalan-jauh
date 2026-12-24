@@ -159,6 +159,7 @@ export class Duo{
     if(flag){
       if(flag.textContent!==value){
         flag.textContent=value
+        flag.className=''
         if(value&&value!=='Connecting')a.audio.cue(value==='Go'?'confirm':'tap')
       }
       flag.hidden=!value

@@ -4,6 +4,7 @@
 import {Wire,isLocal} from './wire.js'
 import {frameOf,cleanName,readDriver} from './net-car.js'
 import {garageCars,colours} from './motor.js'
+import {countText,showCount} from './countdown.js'
 import {raceGrid,difficultyNames,raceAfterFinish} from './race.js'
 import {weatherNames} from './climate.js'
 import {clamp,roadPoint} from './route.js'
@@ -277,8 +278,7 @@ export class Room{
       }
       a.invalidate()
     }
-    const text=this.phase==='lobby'?'':left>3050?'Ready':left>0?String(Math.ceil(left/1000)):left>-900?'Go':''
-    if(flag&&flag.textContent!==text){flag.textContent=text;flag.hidden=!text;if(text)a.audio.cue(text==='Go'?'confirm':'tap')}
+    showCount(flag,this.phase==='lobby'?'':countText(left/1000),a.audio)
   }
   // Everyone's race clock is the time since the shared start.
   sync(){

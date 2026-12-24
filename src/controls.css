@@ -3,6 +3,14 @@
 #touch{display:none}
 #partner{font-size:max(.67em,13px);line-height:1.55;font-weight:500;letter-spacing:.028em;color:#9cf4eb;margin-top:.28em}
 #duoCount{position:absolute;left:50%;top:29%;font-weight:680;letter-spacing:-.04em;font-style:italic;transform:translate(-50%,-50%);line-height:1;color:#ffcf60;font-size:clamp(2rem,7.25vmin,6rem);text-shadow:0 3px 25px #0e0e0ecc}
+/* The start of a race: a number you can read from across the room. */
+#duoCount.race{top:42%;font-weight:800;font-size:min(58vh,46vw);-webkit-text-stroke:.018em #14100a;paint-order:stroke fill;text-shadow:0 .02em .09em #0e0e0ee6,0 0 .3em #0e0e0e80}
+#duoCount.race.ready{font-size:min(26vh,21vw)}
+#duoCount.race.go{font-size:min(56vh,40vw);color:#5df08f}
+#duoCount.pop{animation:countPop .9s cubic-bezier(.16,1,.3,1)}
+#duoCount.go.pop{animation:countGo 1.1s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes countPop{from{opacity:0;transform:translate(-50%,-50%) scale(1.5)}35%{opacity:1;transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%) scale(.94)}}
+@keyframes countGo{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}25%{opacity:1;transform:translate(-50%,-50%)}70%{opacity:1}to{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
 @media (pointer:coarse){
   #hud:is([data-size]){
     --u:clamp(48px,min(7.6vw,15vh),82px);

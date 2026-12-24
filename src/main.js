@@ -2,6 +2,7 @@ import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
+import {RaceStart,showCount} from './countdown.js'
 import {FramePacer,frameRates} from './pacing.js'
 import {nextScale,resolutionPlan,WorkTimer} from './driving-resolution.js'
 import {stillSamples} from './lens.js'
@@ -78,7 +79,7 @@ export class Strada {
     this.record=false
     this.fps=0
     this.reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-    this.still=true;this.turning=false;this.samples=0;this.saving=false
+    this.launch=new RaceStart();this.still=true;this.turning=false;this.samples=0;this.saving=false
     this.step=0
     this.last=0;this.lastDraw=0;this.autoScale=.88;this.cooldown=0
     this.resetStats()
@@ -190,6 +191,8 @@ export class Strada {
   restart(distance=0,mode=this.state.mode){
     this.state.difficulty=this.room.active?this.room.setup.difficulty:this.prefs.difficulty
     this.state.reset(distance,mode)
+    if(mode==='race'&&!this.room.active)this.launch.arm()
+    else this.launch.cancel()
     this.journey.begin(this.state)
     this.trial.start(this.state)
     this.sectors.result=null
@@ -430,13 +433,22 @@ export class Strada {
     const input=this.input.read()
     if(s.pair)this.duo.tickGate()
     this.room.gate()
+    if(!this.room.active&&!s.pair){
+      if(!this.menu.page&&this.launch.tick(seconds)){
+        s.started=true
+        s.event('start')
+        this.step=0
+        this.dirty=true
+      }
+      showCount(document.getElementById('duoCount'),this.menu.page?'':this.launch.text,this.audio)
+    }
     // A shared race never waits for one driver's menu.
     const live=this.room.racing
     if(live&&this.menu.page)for(const k of ['throttle','turn','brake','hand'])input[k]=0
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
-    const still=!!this.menu.page&&!live||parked&&!live||this.duo.locked||this.room.locked
+    const still=!!this.menu.page&&!live||parked&&!live||this.duo.locked||this.room.locked||this.launch.locked
     // The garage car turns at the driving resolution, then sharpens at rest.
     const turning=still&&this.menu.turn(seconds)
     if(turning)this.dirty=true
