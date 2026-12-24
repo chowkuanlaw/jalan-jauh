@@ -4,7 +4,7 @@ A browser driving game on a 24 km Malaysian road: lake, rainforest, kampung, hig
 
 Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Strada)** by Leonxlnx and contributors, used under the [MIT licence](LICENSE). The engine, road, scenery, sound and the three Verona cars are their work.
 
-**[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, or a car with `/play?car=0` to `3`.
+**[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, a car with `/play?car=0` to `3`, or a mode with `/play?mode=race` or `trial`.
 
 ## What is different here
 

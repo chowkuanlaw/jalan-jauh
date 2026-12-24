@@ -114,7 +114,11 @@ export class Strada {
     }
     this.ready=true
     this.duo.ready()
-    if(!staging&&/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
+    if(!staging){
+      const mode=params.get('mode')
+      if(mode==='race'||mode==='trial')this.restart(0,mode)
+      else if(/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
+    }
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
