@@ -46,15 +46,17 @@ function drawCentre(c,s,imperial,map){
 function drawRally(c,s,imperial){
   const r=readings(s,imperial),W=512,H=368
   c.fillStyle='#080b10';c.fillRect(0,0,W,H)
+  // The rim hides the upper part of this display from the driver's seat, so
+  // gear, speed and shift lights sit low down.
+  say(c,Math.round(s.rpm||0)+' rpm',28,60,38,'#93a4a4','left');say(c,r.left.toFixed(1)+' '+r.far,W-28,60,38,'#93a4a4','right')
+  c.fillStyle='#18212a';c.fillRect(20,92,W-40,4)
+  say(c,r.gear,104,296,150,s.gear<0?'#ff9b52':'#ffd23e',undefined,700)
+  say(c,String(r.speed),296,296,150,'#f3f6f4',undefined,700);say(c,r.name,448,296,36,'#93a4a4')
   for(let i=0;i<24;i++){
     const on=i/24<r.revs
     c.fillStyle=on?(i>=20?'#ff3f2c':i>=15?'#ffc02e':'#4fe08a'):'#1b2229'
-    c.fillRect(20+i*19.8,20,15,40)
+    c.fillRect(20+i*19.8,316,15,38)
   }
-  say(c,r.gear,140,268,220,s.gear<0?'#ff9b52':'#ffd23e',undefined,700)
-  say(c,String(r.speed),370,200,120,'#f3f6f4',undefined,700);say(c,r.name,370,244,34,'#93a4a4')
-  c.fillStyle='#18212a';c.fillRect(20,296,W-40,52)
-  say(c,Math.round(s.rpm||0)+' rpm',36,334,34,'#cfd9d6','left');say(c,r.left.toFixed(1)+' '+r.far,W-36,334,34,'#cfd9d6','right')
 }
 export function makeScreens(){
   if(typeof document==='undefined')return {cluster:null,centre:null,rally:null,update(){}}
