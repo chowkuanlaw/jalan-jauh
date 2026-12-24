@@ -6,11 +6,12 @@ import {common} from './light.js'
 import {clamp,heading} from './route.js'
 import {makeInstruments,mechanicalReadings,paddleTravel,auxiliarySweep,consoleTravel,clutchTravel} from './cockpit-dials.js'
 import {makeGrip} from './cockpit-hands.js'
+import {rightHandDrive,driverX} from './right-hand.js'
 import {makeHide} from './cockpit-grain.js'
 import {createGlassState,weatherVertex,weatherPane} from './cockpit-weather.js'
 
 const vert=common+weatherVertex+/*glsl*/`
-  attribute vec3 finish;
+  attribute vec3 finish,hand;
   uniform vec4 palms[2],sleeves[2],gripShade;
   uniform vec2 gripCurve;
   uniform vec3 wrists[2];
@@ -136,12 +137,13 @@ const vert=common+weatherVertex+/*glsl*/`
       }
     }else if(role==9||role==10){
       bent=0.;
-      int slot=role-9;
+      int slot=hand.x>.5?10-role:role-9;
+      vec2 post=vec2(position.x*(1.-2.*hand.x),position.z);
       vec4 f=wingRig[slot];
       mat2 spin=mat2(f.x,-f.y,f.y,f.x);
       displaced=position;
-      displaced.xz=spin*position.xz+f.zw;
-      posedNormal.xz=spin*normal.xz;
+      displaced.xz=spin*post+f.zw;
+      posedNormal.xz=spin*vec2(normal.x*(1.-2.*hand.x),normal.z);
       if(wingRise[slot]<-1.)displaced=vec3(0.,0.,1.);
       else displaced.y+=wingRise[slot];
     }else if(role>0){
@@ -161,7 +163,10 @@ const vert=common+weatherVertex+/*glsl*/`
       }
     }else{
       int id=int(finish.x+.5);
-      displaced=movePanel(position,id,uv);
+      vec3 seat=position;
+      seat.x=seat.x*(1.-2.*hand.x)+hand.y;
+      displaced=movePanel(seat,id,uv);
+      posedNormal.x*=1.-2.*hand.x;
       // Only the wheel uses column-local coordinates in this branch.
       if(abs(position.z)<.08&&abs(position.y)<.22&&abs(position.x)<.22){
         vec2 l=position.xy-gripShade.xy,r=position.xy-gripShade.zw;
@@ -182,9 +187,14 @@ const vert=common+weatherVertex+/*glsl*/`
         bent=amount;
       }
     }
+    if(role>0&&role!=9&&role!=10){
+      displaced.x=displaced.x*(1.-2.*hand.x)+hand.y;
+      posedNormal.x*=1.-2.*hand.x;
+    }
     vec4 p=modelViewMatrix*vec4(displaced,1.);
     #ifndef CABIN_DEPTH
     localPos=position;
+    if(role==9||role==10)localPos.x*=1.-2.*hand.x;
     worldPos=(modelMatrix*vec4(displaced,1.)).xyz;
     worldNormal=mat3(modelMatrix)*posedNormal;
     ray=transpose(mat3(viewMatrix))*p.xyz;
@@ -194,7 +204,7 @@ const vert=common+weatherVertex+/*glsl*/`
     #ifdef CABIN_PANE
     dashReturn=surface==26&&cabinStep>0.?dashboardReflection():vec4(0.);
     #endif
-    st=uv;
+    st=vec2(hand.z==0.?uv.x:hand.z-uv.x,uv.y);
     #endif
     gl_Position=projectionMatrix*p;
   }
@@ -429,7 +439,7 @@ const cabin=/*glsl*/`
     // band and a softer return from the paint on the opposite door.
     float margin=max(front,max(side,back));
     float rail=1.-smoothstep(.0,spread*.82,abs(margin-.371*spread));
-    float sideGlow=smoothstep(.04,.77,-r.x)*lit.y;
+    float sideGlow=smoothstep(.04,.77,r.x)*lit.y;
     return vec3(open,rail*open,sideGlow);
   }
   // Soft return from the nearest part of a backlit fascia. Both panels
@@ -802,7 +812,7 @@ const cabin=/*glsl*/`
         // the raised profile of a rolled hide. Use its angular size to
         // soften the hot spot, leaving only a grazing sheen on suede.
         vec3 localV=carInverse*V;
-        vec3 pole=normalize(vec3(-.338,.535,-.775));
+        vec3 pole=normalize(vec3(.338,.535,-.775));
         float nhGlass=sat(dot(localN,safeNorm(localV+pole)));
         float specGlass=sq(sq(sq(sq(nhGlass))));
         float polish=m==75?.264:suede?.038:m==0?.113:.089;
@@ -851,8 +861,8 @@ const cabin=/*glsl*/`
       float night=max(under,.407*dusk);
       if(night>.004){
         vec3 n=carInverse*N;
-        vec3 cluster=vec3(-.345,classic?.800:.812,-.583);
-        vec3 centre=classic?vec3(.084,.752,-.467):track?vec3(.182,.733,-.509):vec3(.126,.749,-.502);
+        vec3 cluster=vec3(.345,classic?.800:.812,-.583);
+        vec3 centre=classic?vec3(-.084,.752,-.467):track?vec3(-.182,.733,-.509):vec3(-.126,.749,-.502);
         float dialLight=panelBounce(cluster-trimPos,n,.136);
         float mapLight=panelBounce(centre-trimPos,n,.079);
         vec3 light=classic?vec3(1.,.693,.337)*(dialLight+.574*mapLight):
@@ -978,6 +988,7 @@ export async function loadCockpit(u){
     buffer=await new Response(stream).arrayBuffer()
   }
   const models=unpackCockpits(buffer)
+  for(const m of models){rightHandDrive(m.cabin);m.x=-m.x}
   if(map)await map.decode()
   const gauges=makeInstruments(map)
   // The crest and switch legends map square mask tiles to narrow strips.
@@ -1094,7 +1105,7 @@ export async function loadCockpit(u){
     const acceleration=clamp(s.ax||0,-14,14)
     const pitch=s.pitch||0,roll=s.roll||0
     const shake=clamp(s.shake||0,-.045,.045)
-    eye.set(-.345-lateral*.00054,1.105-(s.heave||0)*.24+shake*.45,.18+acceleration*.00094)
+    eye.set(driverX-lateral*.00054,1.105-(s.heave||0)*.24+shake*.45,.18+acceleration*.00094)
     units.cabinEye.value.copy(eye)
     cam.position.copy(eye).applyQuaternion(root.quaternion).add(root.position)
     // A side glance turns the head within the cabin. The rear-view

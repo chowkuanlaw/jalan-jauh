@@ -610,7 +610,7 @@ test('Photo starts inside the selected car, protects an exposure and restores th
   assert.equal(document.querySelector('[data-action=focus]').textContent.trim(),'Dials')
   key('KeyC')
   assert.equal(m.orbit.seat,2)
-  assert(m.orbit.x>0)
+  assert(m.orbit.x<0)
   const copy={...m.orbit}
   a.saving=true
   for(const name of ['KeyF','KeyG','KeyC','Equal','KeyS','KeyD'])key(name)

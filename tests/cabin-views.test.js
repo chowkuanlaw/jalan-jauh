@@ -57,9 +57,9 @@ test('Pan limits apply only inside the car and gestures cannot move the eye thro
     const pose=photoView(id,2),start={...pose}
     g.start(7,300,120)
     g.move(pose,7,3323,5435)
-    assert(pose.seat?pose.azimuth<=1.17&&pose.pitch<=(pose.seat===4?.797:.535):pose.azimuth>2)
+    assert(pose.seat?pose.azimuth<=1.14&&pose.pitch<=(pose.seat===4?.797:.535):pose.azimuth>2)
     g.move(pose,7,-4000,-4000)
-    assert(pose.seat?pose.azimuth>=-1.14&&pose.pitch>=-.079:pose.pitch>=.014)
+    assert(pose.seat?pose.azimuth>=-1.17&&pose.pitch>=-.079:pose.pitch>=.014)
     assert.deepEqual([pose.x,pose.y,pose.z],[start.x,start.y,start.z])
     assert(g.end(7))
     const next=photoView((id+1)%photoCount,2,pose)

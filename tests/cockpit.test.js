@@ -1206,6 +1206,47 @@ test('One throttled rear view serves all mirrors and restores the main view even
   })
 })
 
+// The geometry as the vertex shader places it, with the wheel on the right.
+function seated(source){
+  const g=source.clone(),{position:p,uv,hand}=g.attributes
+  for(let i=0;i<p.count;i++){
+    p.setX(i,p.getX(i)*(1-2*hand.getX(i))+hand.getY(i))
+    if(hand.getZ(i))uv.setX(i,hand.getZ(i)-uv.getX(i))
+  }
+  return g
+}
+
+test('The driver sits on the right, with controls and lettering the right way round',async()=>{
+  await useCockpit(({cockpit,cam,state,step})=>{
+    for(let id=0;id<3;id++){
+      state.select(id);state.reset(0);step()
+      assert(cam.position.clone().sub(cockpit.root.position).applyQuaternion(cockpit.root.quaternion.clone().invert()).x>.3)
+      const body=cockpit.root.children[0].geometry,{finish,hand}=body.attributes,g=seated(body),x=g.attributes.position
+      const mean=test=>{let sum=0,n=0;for(let i=0;i<x.count;i++)if(test(i)){sum+=x.getX(i);n++}return n?sum/n:null}
+      // Throttle, brake, clutch from right to left. Down on the left paddle.
+      const role=r=>mean(i=>finish.getZ(i)===r)
+      assert(role(11)>role(12)&&role(12)>.2)
+      if(id===2)assert(role(13)<role(12)&&role(13)>.1)
+      if(role(1)!=null)assert(role(1)<role(2))
+      assert(abs(mean(i=>finish.getX(i)===20)-.345)<.03)
+      assert(mean(i=>finish.getX(i)===21)<0)
+      // No printed face may come out as its own mirror image.
+      const p=body.attributes.position,uv=body.attributes.uv,q=g.attributes.uv,index=body.index.array
+      const turn=(pos,tex,i)=>{
+        const [a,b,c]=[index[i],index[i+1],index[i+2]]
+        const n=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3()
+        u.fromBufferAttribute(pos,b).sub(n.fromBufferAttribute(pos,a));v.fromBufferAttribute(pos,c).sub(n)
+        const w=(tex.getX(b)-tex.getX(a))*(tex.getY(c)-tex.getY(a))-(tex.getX(c)-tex.getX(a))*(tex.getY(b)-tex.getY(a))
+        const f=u.cross(v)
+        return Math.sign(w)*Math.sign(abs(f.z)>abs(f.y)?f.z:f.y)
+      }
+      for(let i=0;i<index.length;i+=3)if([20,21,22,54,55,56].includes(finish.getX(index[i])))
+        assert.equal(turn(p,uv,i),turn(x,q,i),'Reversed lettering on material '+finish.getX(index[i]))
+      assert(hand.count===x.count)
+    }
+  })
+})
+
 test('Driver view keeps the road, gauge centres and live mirrors visible from the actual mounted camera',async()=>{
   await useCockpit(({cockpit,cam,state,step,controls})=>{
     const ray=new T.Raycaster()
@@ -1228,12 +1269,12 @@ test('Driver view keeps the road, gauge centres and live mirrors visible from th
         assert.equal(firstFinish(),-1,'Car '+id+' must have clear forward sight')
       }
       const height=id===0?.812:.8
-      const body=opaque[0].geometry
+      const body=opaque[0].geometry=seated(opaque[0].geometry)
       const {position,finish,uv}=body.attributes
       function centre(material){
         let nearest=Infinity,index=-1
         for(let i=0;i<finish.count;i++){
-          if(finish.getX(i)!==material||material===25&&position.getX(i)>0)continue
+          if(finish.getX(i)!==material||material===25&&position.getX(i)<0)continue
           const d=hypot(uv.getX(i)-.5,uv.getY(i)-.5)
           if(d<nearest){nearest=d;index=i}
         }
@@ -1260,7 +1301,7 @@ test('Driver view keeps the road, gauge centres and live mirrors visible from th
         [[329,260],[631,260],[153,285],[807,285]]][id]
       for(const [x,y] of labels){
         const rise=(180-y)/2400
-        visible(new T.Vector3(-.345+(x-480)/2400,height+rise*cos(.348),-.583-rise*sin(.348)),20,'Readout '+x)
+        visible(new T.Vector3(.345+(x-480)/2400,height+rise*cos(.348),-.583-rise*sin(.348)),20,'Readout '+x)
       }
       state.steer=.136;step()
       // The steering motion no longer covers the navigation with a duplicate speed.

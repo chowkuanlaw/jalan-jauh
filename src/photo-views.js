@@ -3,9 +3,9 @@ import {clamp} from './route.js'
 // Coordinates in the sprung cabin's frame. Measures are metres. The three
 // steering columns and instrument cowls don't share a height or inclination.
 const wheel=[
-  [-.339,1.076,.177,.331,.017,36.8],
-  [-.339,1.053,.195,.352,.018,36],
-  [-.342,1.051,.15,.332,.018,34]
+  [.339,1.076,.177,.331,-.017,36.8],
+  [.339,1.053,.195,.352,-.018,36],
+  [.342,1.051,.15,.332,-.018,34]
 ]
 const exterior=[
   {azimuth:0,pitch:.286,height:.81,radius:5.7,fov:38},
@@ -22,9 +22,9 @@ export function photoView(index,model,from){
   const optics={aperture:from?.aperture||0,focus:from?.focus||0}
   if(index<interiorFirst)return {...exterior[index],...optics,focus:optics.focus>1?0:optics.focus}
   const seat=index-interiorFirst
-  const [x,y,z,pitch,azimuth,fov]=seat===0?[-.336,1.105,.219,.146,.094,57.4]:
-    seat===1?[.292,1.099,.267,.394,-.602,61]:
-    seat===3?[-.274,1.012,.284,.584,.469,43.5]:wheel[model]||wheel[0]
+  const [x,y,z,pitch,azimuth,fov]=seat===0?[.336,1.105,.219,.146,-.094,57.4]:
+    seat===1?[-.292,1.099,.267,.394,.602,61]:
+    seat===3?[.274,1.012,.284,.584,-.469,43.5]:wheel[model]||wheel[0]
   if(seat===3&&optics.focus===0)optics.focus=3
   return {...optics,seat:seat+1,x,y,z,pitch,azimuth,fov}
 }
@@ -34,12 +34,12 @@ export function photoView(index,model,from){
 export function limitView(orbit){
   if(!orbit.seat)return
   if(orbit.seat===4){
-    orbit.azimuth=clamp(orbit.azimuth,.143,1.044)
+    orbit.azimuth=clamp(orbit.azimuth,-1.044,-.143)
     orbit.pitch=clamp(orbit.pitch,.182,.797)
     return
   }
   const side=orbit.seat===2
-  orbit.azimuth=clamp(orbit.azimuth,side?-1.137:-.855,side?.863:1.168)
+  orbit.azimuth=clamp(orbit.azimuth,side?-.863:-1.168,side?1.137:.855)
   orbit.pitch=clamp(orbit.pitch,-.079,.535)
 }
 

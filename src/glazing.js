@@ -201,12 +201,12 @@ void cabinParts(vec3 p,vec3 d,bool vintage,bool track,inout vec2 hit,inout vec3 
 
   // Closed helmet, racing suit, and two sleeved forearms. Rotate the
   // steering index about the actual inclined steering-column pivot.
-  vec3 centre=vec3(-.345+cabinMotion.z,1.062,.232+cabinMotion.w);
+  vec3 centre=vec3(.345+cabinMotion.z,1.062,.232+cabinMotion.w);
   cushion(p-centre,d,vec3(.113,.136,.139),5.,hit,uvw);
   cushion(p-centre+vec3(0,.067,.067),d,vec3(.098,.061,.098),14.,hit,uvw);
-  cushion(p-vec3(-.345,.754,.203),d,vec3(.226,.239,.123),4.,hit,uvw);
-  cushion(p-vec3(-.345,.736,-.626),d,vec3(.261,track?.15:.172,.173),7.,hit,uvw);
-  vec3 j=p-vec3(-.345,cabinColumn.xy);
+  cushion(p-vec3(.345,.754,.203),d,vec3(.226,.239,.123),4.,hit,uvw);
+  cushion(p-vec3(.345,.736,-.626),d,vec3(.261,track?.15:.172,.173),7.,hit,uvw);
+  vec3 j=p-vec3(.345,cabinColumn.xy);
   mat2 tilt=mat2(cabinReach.x,cabinReach.y,-cabinReach.y,cabinReach.x);
   j.yz=tilt*j.yz;
   vec3 course=vec3(d.x,tilt*d.yz);
@@ -227,15 +227,15 @@ void cabinParts(vec3 p,vec3 d,bool vintage,bool track,inout vec2 hit,inout vec3 
     }
   }
   // Passenger-side instrument on the Corsa, twin gauges in the classic.
-  if(!track)cushion(p-vec3(.014,.773,-.694),d,vec3(vintage?.112:.051,.078,.096),12.,hit,uvw);
+  if(!track)cushion(p-vec3(-.014,.773,-.694),d,vec3(vintage?.112:.051,.078,.096),12.,hit,uvw);
 
   // Suspended mirror and stem. The exterior roof pressing constrains
   // its mounting height, especially under the Falco's lower header.
-  float z=d.z-.228*d.x;
+  float z=d.z+.228*d.x;
   if(abs(z)>.04){
-    float t=(-.236-p.z+.228*(p.x+.047))/z;
+    float t=(-.236-p.z-.228*(p.x-.047))/z;
     if(t>0.&&t<hit.x){
-      vec2 q=p.xy+t*d.xy-vec2(-.047,cabinRail.z-.012);
+      vec2 q=p.xy+t*d.xy-vec2(.047,cabinRail.z-.012);
       vec2 edge=max(abs(q)-vec2(.094,.021),vec2(0.));
       if(dot(edge,edge)<.000173||(abs(q.x)<.0095&&q.y>.02&&q.y<.103)){
         uvw=vec3(q,0.);
@@ -293,7 +293,7 @@ vec3 cabinView(vec3 p,vec3 view,vec3 reflected,float shade){
   }else if(shape==5||shape==14){
     // Both the crown and the projecting chin share one shell finish.
     // The smoke shield narrows at its pivots, with a curved upper lip.
-    vec3 h=(q-vec3(-.345+cabinMotion.z,1.062,.232+cabinMotion.w))/vec3(.113,.136,.139);
+    vec3 h=(q-vec3(.345+cabinMotion.z,1.062,.232+cabinMotion.w))/vec3(.113,.136,.139);
     float brow=.176+.136*sat(-h.z)-.081*h.x*h.x;
     float width=.072+.184*smoothstep(-.07,.862,-h.z);
     float bezel=max(abs(h.y-brow)-width,h.z-.139+1.93*(h.y-.153)*(h.y-.153));
