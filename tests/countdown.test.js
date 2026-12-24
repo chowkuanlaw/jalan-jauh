@@ -9,7 +9,7 @@ test('A race counts five, four, three, two, one, Go and starts once',()=>{
   assert.deepEqual(seen,['Ready','5','4','3','2','1','Go',''])
   assert.equal(starts,1);assert(Math.abs(at-6)<.05);assert(!g.locked)
   // A stalled frame cannot swallow a number, and leaving clears it.
-  g.arm();g.tick(4);assert(g.left>5.8);g.cancel();assert(!g.locked&&g.text===''&&!g.tick(.1))
+  g.arm();g.tick(4);assert(g.left>5.5);g.cancel();assert(!g.locked&&g.text===''&&!g.tick(.1))
 })
 test('Numbers show once each with a sound',()=>{
   const cues=[],flag={textContent:'',hidden:true,offsetWidth:1,className:'',classList:{add(){}}}

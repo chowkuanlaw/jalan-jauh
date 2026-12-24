@@ -26,7 +26,7 @@ export class RaceStart {
   tick(seconds){
     if(this.left<-2)return false
     const held=this.left>0
-    this.left-=Math.min(.1,Math.max(0,seconds))
+    this.left-=Math.min(.4,Math.max(0,seconds))
     return held&&this.left<=0
   }
   get text(){return this.left<-2?'':countText(this.left)}
