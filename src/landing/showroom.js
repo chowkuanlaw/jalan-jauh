@@ -227,7 +227,7 @@ export class Showroom{
       // picture goes straight to the page, so it has to be opaque.
       const tagged='gl_FragColor=vec4(aerial(color,P),tag);'
       if(!car.material.fragmentShader.includes(tagged))throw new Error('Car shader changed')
-      car.material.fragmentShader=car.material.fragmentShader.replace(tagged,'gl_FragColor=vec4(aerial(color,P)*1.75,1.);')
+      car.material.fragmentShader=car.material.fragmentShader.replace(tagged,'vec3 onPage=aerial(color,P)*1.6;onPage=max(mix(vec3(dot(onPage,vec3(.3,.59,.11))),onPage,1.3),0.);gl_FragColor=vec4(pow(onPage,vec3(1.45))*1.12,1.);')
       car.traverse(o=>{o.layers.set(1);o.frustumCulled=false})
       car.params.surfaceTag.value=.5
       car.params.coatState.value.set(.34,.0,.0,.03)
