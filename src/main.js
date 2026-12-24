@@ -13,7 +13,7 @@ import {climate} from './climate.js'
 import {Renderer} from './renderer.js'
 import {Drive,TICK} from './drive.js'
 import {garageCars,chassisOf,colours,paint} from './motor.js'
-import {clamp,tunnelShade,sections} from './route.js'
+import {clamp,tunnelShade,sections,STAGE} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
@@ -92,8 +92,10 @@ export class Strada {
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
-    if(this.prefs.car)await this.select(this.prefs.car)
-    else this.applyDesign()
+    // The landing page links straight to a car or a stage.
+    const car=/^[0-3]$/.test(params.get('car')??'')?Number(params.get('car')):this.prefs.car
+    if(car)await this.select(car)
+    else{this.prefs.car=0;this.applyDesign()}
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
@@ -112,6 +114,7 @@ export class Strada {
     }
     this.ready=true
     this.duo.ready()
+    if(!staging&&/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()

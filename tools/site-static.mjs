@@ -18,7 +18,7 @@ const dist=path.resolve(project,'dist',worker||scratch?'client':'.')
 const url=new URL(process.argv[2])
 assert(url.hostname.endsWith('.chatgpt.site')&&url.protocol==='https:'&&url.pathname==='/')
 await mkdir(dist,{recursive:true})
-const html=await readFile(path.join(input,'index.html'),'utf8')
+const html=await readFile(path.join(input,'play.html'),'utf8')
 const license=await readFile(path.join(root,'node_modules','three','LICENSE'),'utf8')+'\nQR Code Generator\n'+await readFile(path.join(root,'QR-LICENSE.txt'),'utf8')
 const {manifest:packs,content,markup}=await buildPacks(input)
 const lines=[

@@ -7,10 +7,10 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 const dir=resolve('temp',process.argv[2]||'plates-test')
 await mkdir(dir,{recursive:true})
-const html=await readFile('dist/index.html','utf8')
+const html=await readFile('dist/play.html','utf8')
 const main=(await readFile('src/plates.js','utf8')).replace("import {asset} from './asset.js'","const asset=x=>x").replaceAll('export ','')
 const path=resolve(dir,'load.html')
-const base=pathToFileURL(resolve('dist/index.html')).href
+const base=pathToFileURL(resolve('dist/play.html')).href
 await writeFile(path,html.replaceAll(' crossorigin','').replace('<head>','<head><base href="'+base+'">').replace(/<script[^<>]*src="[^"]+?\.js"><\/script>/,'')
   .replace('</body>','<script>'+main.replace('queue(reduced?6300:4380)','queue(900000)').replace('3880','900000').replace('  let front=','  window.next=advance;let front=')+
   '\nconst frame=document.getElementById("load");frame.style.setProperty("--loaded",".67");window.done=showPlates(frame);window.places=plates</script></body>'))

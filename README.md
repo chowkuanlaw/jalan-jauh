@@ -4,6 +4,8 @@ A browser driving game on a 24 km Malaysian road: lake, rainforest, kampung, hig
 
 Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Strada)** by Leonxlnx and contributors, used under the [MIT licence](LICENSE). The engine, road, scenery, sound and the three Verona cars are their work.
 
+**[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, or a car with `/play?car=0` to `3`.
+
 ## What is different here
 
 - Traffic, start position, overtaking and road signs follow **left-hand driving**
@@ -11,7 +13,7 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 - Six renamed stages: Tasik Kenyir, Hutan Belum, Kampung Muara, Lembah Bertam, Banjaran Titiwangsa and Pantai Senja
 - No snow on the mountain pass, green ranges, and km/h by default
 - A fourth car, the **Rimau Halilintar LM**, a Le Mans-style racer
-- A Merdeka livery in blue, white and red
+- A Merdeka livery in blue, white and red, and the Jalur Gemilang at the final lighthouse
 
 Place names are used for atmosphere. The road is fictional. The buildings and the cockpits (steering wheel on the left) are still those of the original game.
 
@@ -49,3 +51,4 @@ npm test         # 400 checks
 - **Strada** © its contributors, [MIT](LICENSE). The original documentation is in [their repository](https://github.com/Leonxlnx/Strada)
 - **Halilintar LM body**: "[FREE Concept Car 039 - public domain (CC0)](https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6)" by Unity Fan. The author dedicates it to the public domain. Sketchfab lists it under its Free Standard licence. It was converted to the game's format, simplified and given a number plate
 - [three.js](THREE-LICENSE.txt) and [qrcode-generator](QR-LICENSE.txt), both MIT
+- [Overpass](https://github.com/RedHatOfficial/Overpass) typeface on the landing page, SIL Open Font License

@@ -20,7 +20,7 @@ import {loadVillages} from '../src/villages.js'
 import {TextureLoader,Texture} from 'three'
 
 const by=id=>document.getElementById(id)
-const {window,document}=parseHTML(await readFile(new URL('../index.html',import.meta.url),'utf8'))
+const {window,document}=parseHTML(await readFile(new URL('../play.html',import.meta.url),'utf8'))
 const saved=new Map(), listeners=new Map()
 const ops={lines:0,text:[],draw:0}
 function finite(...args){

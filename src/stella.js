@@ -89,6 +89,25 @@ function finishMaterial(u,atlas,paving,foliage=false){
       varying vec3 P,N,tint,site;
       varying vec2 repeatUV;
       flat varying float tile;
+      // Jalur Gemilang. q runs from the hoist and upwards, both 0 to 1.
+      vec3 jalurGemilang(vec2 q){
+        float aa=max(fwidth(q.y),.0006)*14.;
+        float s=(1.-q.y)*14.,k=abs(fract(s*.5)-.25)*2.; // odd rows, from the top, are red
+        vec3 red=vec3(.80,.0,.035),white=vec3(.94),blue=vec3(.0,.035,.30),gold=vec3(1.,.74,.0);
+        vec3 c=mix(red,white,smoothstep(.5-aa*.5,.5+aa*.5,k));
+        if(q.x<.5&&q.y>6./14.){
+          c=blue;
+          // Metric space of the canton, one flag height tall.
+          vec2 m=vec2(q.x*2.,q.y)-vec2(.42,10./14.);
+          float e=max(fwidth(m.x),fwidth(m.y));
+          float moon=max(length(m)-.21,.183-length(m-vec2(.058,0.)));
+          vec2 o=m-vec2(.115,0.);
+          float a=atan(o.y,o.x)*14./6.2831853,z=abs(fract(a+.5)-.5)*2.;
+          float star=length(o)-mix(.137,.077,z);
+          c=mix(gold,c,smoothstep(-e,e,min(moon,star)));
+        }
+        return c;
+      }
       void main(){
         float id=mod(tile,16.);
         vec2 st=vec2(mod(id,4.),3.-floor(id*.25))*.25;
@@ -178,6 +197,7 @@ function finishMaterial(u,atlas,paving,foliage=false){
           }
         }
         if(tile==32.){
+          base=jalurGemilang(clamp(repeatUV,0.,1.));
           float fold=.88+.16*cos(repeatUV.x*10.4-clock*3.25+repeatUV.y*.94);
           col=fold*base*(fill+.392*keyLight);
         }

@@ -3,39 +3,133 @@
 <head>
   <!-- Jalan Jauh is built on Strada by Leonxlnx and contributors, MIT licence: https://github.com/Leonxlnx/Strada -->
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#131818">
-  <title>Jalan Jauh</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2050%2050%22%20%3E%3Cstyle%3Esvg%7Bfill%3A%23151a20%7D%40media(prefers-color-scheme%3Adark)%7Bsvg%7Bfill%3A%23f4f4ed%7D%7D%3C%2Fstyle%3E%3Cpath%20transform%3D%22translate(9.8%209)%20skewX(-17)%22%20d%3D%22M1%2032v-6.7h26c2.6%200%203.9-1%203.9-3.1%200-1.6-.9-2.7-3.5-2.7H11.2C4%2019.5.8%2016.3.8%2010.1.8%203.4%204.7%200%2012.5%200H39v6.75H13.4c-2.8%200-4.1.9-4.1%203.05%200%201.8%201.2%202.8%203.7%202.8h16.2c7.1%200%2010.2%203.3%2010.2%209.3%200%206.7-4.1%2010.1-11.8%2010.1Z%22%2F%3E%3C%2Fsvg%3E">
-  <link rel="stylesheet" href="./src/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jalan Jauh, a free Malaysian driving game</title>
+  <meta name="description" content="Drive 24 km from Tasik Kenyir over the Titiwangsa range to a sunset coast. Four cars, free, in your browser.">
+  <meta name="theme-color" content="#4a3548">
+  <link rel="canonical" href="https://jalan-jauh.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jalan-jauh.vercel.app/">
+  <meta property="og:title" content="Jalan Jauh">
+  <meta property="og:description" content="A free Malaysian driving game. 24 km, four cars, straight from your browser.">
+  <meta property="og:image" content="https://jalan-jauh.vercel.app/landing/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A red Le Mans-style racing car on a coastal road at sunset">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='11' width='42' height='42' rx='6' transform='rotate(45 32 32)' fill='%23ffc400' stroke='%23000' stroke-width='3'/%3E%3Cpath d='M29 47V37c0-6 8-6 8-12v-4' fill='none' stroke='%23000' stroke-width='6'/%3E%3Cpath d='M28 23h18l-9-11z'/%3E%3C/svg%3E">
+  <link rel="preload" as="image" href="/landing/hero.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="preload" as="image" href="/landing/hero-tall.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="stylesheet" href="./src/landing/landing.css">
 </head>
 <body>
-  <canvas id="world" aria-label="Jalan Jauh driving game"></canvas>
-  <main id="hud" hidden></main>
-  <div id="overlay" hidden></div>
-  <div id="load">
-    <div id="plates" aria-hidden="true">
-      <img class="plate visible" alt="" fetchpriority="high" src="/plates/2.webp">
-      <img class="plate" alt="">
+  <header class="hero">
+    <picture>
+      <source media="(min-aspect-ratio: 1/1)" srcset="/landing/hero.webp">
+      <img src="/landing/hero-tall.webp" alt="The Halilintar LM parked on the coast road at sunset, with a lighthouse ahead">
+    </picture>
+    <div class="intro">
+      <h1>Jalan Jauh</h1>
+      <p>Drive 24 km from Tasik Kenyir, over the Titiwangsa range and down to a sunset coast. Free, in your browser.</p>
+      <a class="play" href="/play">Play</a>
+      <p class="size">The first visit downloads about 70 MB. Use Wi-Fi if you can.</p>
     </div>
-    <div class="bootBlock">
-      <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 32" role="img" aria-label="Jalan Jauh" fill="currentColor"><text x="0" y="29" font-family="Arial,Helvetica,sans-serif" font-size="39" font-weight="800" font-style="italic" textLength="274" lengthAdjust="spacingAndGlyphs">JALAN JAUH</text></svg></div>
-      <p class="routeName">Laluan Senja</p>
-    </div>
-    <div class="photoNote">
-      <span id="plateName">Starting line</span>
-      <span id="platePlace">Tasik Kenyir</span>
-    </div>
-    <div class="loadFooter">
-      <aside class="boarding" aria-label="Driving controls">
-        <span><kbd>W</kbd> Drive</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Esc</kbd> Menu</span>
-      </aside>
-      <div class="loadMeter">
-        <p id="loadMessage" role="status">Opening the route</p>
-        <span class="loadNumber" aria-hidden="true"></span>
-        <div id="bar"></div>
+  </header>
+
+  <main>
+    <section class="route" aria-labelledby="route-title">
+      <div class="view">
+        <img id="stage-photo" src="/landing/stage-0.webp" width="1440" height="810" loading="lazy" alt="">
+        <div class="caption">
+          <p id="stage-text" aria-live="polite">Lakeside bends, with an old fort and sailing boats out on the water.</p>
+          <a id="stage-link" href="/play">Start at Tasik Kenyir</a>
+        </div>
       </div>
-    </div>
-  </div>
-  <script type="module" src="./src/boot.js"></script>
-</body></html>
+      <div class="board">
+        <h2 id="route-title">The route</h2>
+        <ol>
+          <li><button type="button" data-stage="0" data-text="Lakeside bends, with an old fort and sailing boats out on the water." aria-pressed="true"><span>Tasik Kenyir</span><span>0 km</span></button></li>
+          <li><button type="button" data-stage="1" data-text="Deep forest, with a river running beside the road." aria-pressed="false"><span>Hutan Belum</span><span>4 km</span></button></li>
+          <li><button type="button" data-stage="2" data-text="Slow down through the old town, past the clock tower and the harbour." aria-pressed="false"><span>Kampung Muara</span><span>8 km</span></button></li>
+          <li><button type="button" data-stage="3" data-text="Climb out of the trees and cross the high viaduct." aria-pressed="false"><span>Lembah Bertam</span><span>12 km</span></button></li>
+          <li><button type="button" data-stage="4" data-text="The top of the route, with cable cars passing overhead." aria-pressed="false"><span>Banjaran Titiwangsa</span><span>16 km</span></button></li>
+          <li><button type="button" data-stage="5" data-text="Over the long bridge, then down to the lighthouse at Tanjung Senja." aria-pressed="false"><span>Pantai Senja</span><span>20 km</span></button></li>
+        </ol>
+        <figure>
+          <svg viewBox="0 0 1200 206" preserveAspectRatio="none" aria-hidden="true">
+            <clipPath id="part"><rect id="part-box" x="0" y="0" width="200" height="206"/></clipPath>
+            <polygon class="hill" points="0,206 0,168.7 5,170.3 10,172.7 15,172.4 20,170.8 25,170.6 30,169.1 35,165.2 40,162.7 45,161.3 50,158.3 55,157.0 60,158.7 65,159.8 70,160.8 75,164.1 80,166.7 85,167.9 90,171.2 95,175.0 100,176.8 105,179.1 110,182.3 115,183.3 120,184.2 125,186.9 130,188.0 135,187.0 140,185.3 145,182.4 150,180.1 155,181.3 160,184.9 165,187.0 170,188.6 175,190.8 180,190.3 185,187.6 190,186.2 195,184.4 200,181.1 205,179.3 210,178.1 215,174.5 220,171.1 225,169.4 230,166.4 235,163.3 240,164.8 245,167.0 250,165.1 255,163.7 260,162.4 265,158.6 270,155.3 275,153.9 280,150.6 285,145.5 290,142.4 295,140.4 300,139.5 305,142.1 310,146.0 315,148.0 320,150.1 325,151.3 330,149.1 335,147.2 340,149.8 345,152.8 350,155.4 355,160.7 360,166.3 365,169.5 370,173.2 375,178.0 380,180.7 385,183.3 390,187.2 395,189.5 400,190.5 405,192.8 410,194.3 415,193.5 420,193.8 425,193.9 430,190.8 435,188.3 440,188.5 445,187.1 450,185.0 455,185.3 460,186.0 465,186.1 470,188.5 475,191.5 480,191.2 485,189.9 490,189.2 495,186.4 500,183.2 505,182.3 510,180.7 515,177.6 520,176.0 525,174.4 530,170.8 535,168.7 540,168.9 545,168.4 550,167.7 555,167.4 560,164.2 565,159.0 570,156.4 575,156.5 580,158.2 585,160.3 590,160.2 595,157.3 600,153.8 605,151.8 610,148.3 615,144.0 620,141.9 625,139.3 630,134.5 635,130.8 640,127.7 645,122.5 650,118.1 655,116.1 660,113.1 665,110.4 670,110.4 675,109.9 680,106.8 685,104.3 690,101.9 695,97.6 700,94.5 705,93.5 710,91.9 715,92.8 720,97.5 725,100.8 730,100.0 735,98.6 740,96.6 745,91.8 750,87.3 755,83.9 760,78.5 765,73.2 770,70.4 775,67.1 780,63.3 785,61.6 790,59.9 795,56.0 800,52.7 805,50.1 810,45.5 815,41.4 820,39.3 825,36.0 830,32.0 835,30.8 840,29.8 845,27.0 850,25.9 855,25.9 860,23.9 865,22.5 870,23.3 875,23.4 880,24.1 885,27.7 890,31.4 895,33.6 900,37.1 905,41.8 910,45.1 915,48.6 920,52.3 925,54.0 930,55.0 935,57.9 940,59.9 945,60.7 950,64.1 955,68.4 960,71.1 965,75.0 970,80.1 975,83.6 980,87.0 985,91.6 990,93.2 995,90.8 1000,89.4 1005,90.0 1010,91.5 1015,95.3 1020,100.6 1025,103.8 1030,106.9 1035,111.2 1040,113.6 1045,114.8 1050,118.1 1055,121.6 1060,123.8 1065,127.6 1070,131.9 1075,133.5 1080,134.7 1085,137.0 1090,137.4 1095,137.2 1100,139.6 1105,142.3 1110,144.9 1115,149.9 1120,155.2 1125,157.5 1130,159.1 1135,161.0 1140,160.4 1145,159.9 1150,162.5 1155,166.2 1160,169.5 1165,174.2 1170,177.3 1175,176.0 1180,174.7 1185,174.2 1190,172.1 1195,170.3 1200,170.1 1200,206"/>
+            <polygon class="hill now" clip-path="url(#part)" points="0,206 0,168.7 5,170.3 10,172.7 15,172.4 20,170.8 25,170.6 30,169.1 35,165.2 40,162.7 45,161.3 50,158.3 55,157.0 60,158.7 65,159.8 70,160.8 75,164.1 80,166.7 85,167.9 90,171.2 95,175.0 100,176.8 105,179.1 110,182.3 115,183.3 120,184.2 125,186.9 130,188.0 135,187.0 140,185.3 145,182.4 150,180.1 155,181.3 160,184.9 165,187.0 170,188.6 175,190.8 180,190.3 185,187.6 190,186.2 195,184.4 200,181.1 205,179.3 210,178.1 215,174.5 220,171.1 225,169.4 230,166.4 235,163.3 240,164.8 245,167.0 250,165.1 255,163.7 260,162.4 265,158.6 270,155.3 275,153.9 280,150.6 285,145.5 290,142.4 295,140.4 300,139.5 305,142.1 310,146.0 315,148.0 320,150.1 325,151.3 330,149.1 335,147.2 340,149.8 345,152.8 350,155.4 355,160.7 360,166.3 365,169.5 370,173.2 375,178.0 380,180.7 385,183.3 390,187.2 395,189.5 400,190.5 405,192.8 410,194.3 415,193.5 420,193.8 425,193.9 430,190.8 435,188.3 440,188.5 445,187.1 450,185.0 455,185.3 460,186.0 465,186.1 470,188.5 475,191.5 480,191.2 485,189.9 490,189.2 495,186.4 500,183.2 505,182.3 510,180.7 515,177.6 520,176.0 525,174.4 530,170.8 535,168.7 540,168.9 545,168.4 550,167.7 555,167.4 560,164.2 565,159.0 570,156.4 575,156.5 580,158.2 585,160.3 590,160.2 595,157.3 600,153.8 605,151.8 610,148.3 615,144.0 620,141.9 625,139.3 630,134.5 635,130.8 640,127.7 645,122.5 650,118.1 655,116.1 660,113.1 665,110.4 670,110.4 675,109.9 680,106.8 685,104.3 690,101.9 695,97.6 700,94.5 705,93.5 710,91.9 715,92.8 720,97.5 725,100.8 730,100.0 735,98.6 740,96.6 745,91.8 750,87.3 755,83.9 760,78.5 765,73.2 770,70.4 775,67.1 780,63.3 785,61.6 790,59.9 795,56.0 800,52.7 805,50.1 810,45.5 815,41.4 820,39.3 825,36.0 830,32.0 835,30.8 840,29.8 845,27.0 850,25.9 855,25.9 860,23.9 865,22.5 870,23.3 875,23.4 880,24.1 885,27.7 890,31.4 895,33.6 900,37.1 905,41.8 910,45.1 915,48.6 920,52.3 925,54.0 930,55.0 935,57.9 940,59.9 945,60.7 950,64.1 955,68.4 960,71.1 965,75.0 970,80.1 975,83.6 980,87.0 985,91.6 990,93.2 995,90.8 1000,89.4 1005,90.0 1010,91.5 1015,95.3 1020,100.6 1025,103.8 1030,106.9 1035,111.2 1040,113.6 1045,114.8 1050,118.1 1055,121.6 1060,123.8 1065,127.6 1070,131.9 1075,133.5 1080,134.7 1085,137.0 1090,137.4 1095,137.2 1100,139.6 1105,142.3 1110,144.9 1115,149.9 1120,155.2 1125,157.5 1130,159.1 1135,161.0 1140,160.4 1145,159.9 1150,162.5 1155,166.2 1160,169.5 1165,174.2 1170,177.3 1175,176.0 1180,174.7 1185,174.2 1190,172.1 1195,170.3 1200,170.1 1200,206"/>
+          </svg>
+          <figcaption>The highest point is 355 m above the sea.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="cars" aria-labelledby="cars-title">
+      <h2 id="cars-title">Pick a car</h2>
+      <div class="stand">
+        <img src="/landing/car-3.webp" width="1440" height="810" loading="lazy" data-car="3" alt="Halilintar LM" class="on">
+        <img src="/landing/car-1.webp" width="1440" height="810" loading="lazy" data-car="1" alt="Falco R">
+        <img src="/landing/car-0.webp" width="1440" height="810" loading="lazy" data-car="0" alt="Corsa 6S">
+        <img src="/landing/car-2.webp" width="1440" height="810" loading="lazy" data-car="2" alt="Strale 82">
+      </div>
+      <div class="pick" role="group" aria-label="Cars">
+        <button type="button" class="numberplate" data-car="3" aria-pressed="true">Halilintar LM</button>
+        <button type="button" class="numberplate" data-car="1" aria-pressed="false">Falco R</button>
+        <button type="button" class="numberplate" data-car="0" aria-pressed="false">Corsa 6S</button>
+        <button type="button" class="numberplate" data-car="2" aria-pressed="false">Strale 82</button>
+      </div>
+      <div class="spec" data-car="3">
+        <p>Le Mans-style racer. The one you start in.</p>
+        <dl><div><dt>Engine</dt><dd>V10</dd></div><div><dt>Power</dt><dd>702 hp</dd></div><div><dt>Weight</dt><dd>1,430 kg</dd></div><div><dt>Top speed</dt><dd>335 km/h</dd></div></dl>
+        <a href="/play?car=3">Drive the Halilintar LM</a>
+      </div>
+      <div class="spec" data-car="1" hidden>
+        <p>The same V10 with a big rear wing and a digital dash.</p>
+        <dl><div><dt>Engine</dt><dd>V10</dd></div><div><dt>Power</dt><dd>702 hp</dd></div><div><dt>Weight</dt><dd>1,430 kg</dd></div><div><dt>Top speed</dt><dd>335 km/h</dd></div></dl>
+        <a href="/play?car=1">Drive the Falco R</a>
+      </div>
+      <div class="spec" data-car="0" hidden>
+        <p>The easy all-rounder, with plenty of pull at any speed.</p>
+        <dl><div><dt>Engine</dt><dd>Twin-turbo flat six</dd></div><div><dt>Power</dt><dd>518 hp</dd></div><div><dt>Weight</dt><dd>1,510 kg</dd></div><div><dt>Top speed</dt><dd>305 km/h</dd></div></dl>
+        <a href="/play?car=0">Drive the Corsa 6S</a>
+      </div>
+      <div class="spec" data-car="2" hidden>
+        <p>An eighties turbo. Light, quick to turn and a bit wild.</p>
+        <dl><div><dt>Engine</dt><dd>Turbocharged V6</dd></div><div><dt>Power</dt><dd>362 hp</dd></div><div><dt>Weight</dt><dd>1,150 kg</dd></div><div><dt>Top speed</dt><dd>278 km/h</dd></div></dl>
+        <a href="/play?car=2">Drive the Strale 82</a>
+      </div>
+    </section>
+
+    <section class="know" aria-labelledby="know-title">
+      <div>
+        <h2 id="know-title">Controls</h2>
+        <table>
+          <thead><tr><td></td><th scope="col">Keyboard</th><th scope="col">Gamepad</th><th scope="col">Touch</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Steer</th><td><kbd>A</kbd> <kbd>D</kbd></td><td>Left stick</td><td>Slide the wheel</td></tr>
+            <tr><th scope="row">Accelerate</th><td><kbd>W</kbd></td><td>Right trigger</td><td>Tall pedal</td></tr>
+            <tr><th scope="row">Brake, reverse</th><td><kbd>S</kbd></td><td>Left trigger</td><td>Wide pedal</td></tr>
+            <tr><th scope="row">Change camera</th><td><kbd>C</kbd></td><td>Top button</td><td>Tap the viewfinder</td></tr>
+            <tr><th scope="row">Repair the car</th><td><kbd>R</kbd></td><td>Left button</td><td>Tap the warning</td></tr>
+            <tr><th scope="row">Menu and garage</th><td><kbd>Esc</kbd></td><td>Menu</td><td>Pause</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="need">
+        <h2>Before you play</h2>
+        <p>A laptop or desktop with a graphics card gives the smoothest drive, in Chrome, Edge, Firefox or Safari. Phones work too, held sideways, but older ones may struggle.</p>
+        <p>We drive on the left. So does the traffic coming at you.</p>
+        <a class="play" href="/play">Play</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Jalan Jauh is built on <a href="https://github.com/Leonxlnx/Strada">Strada</a> by Leonxlnx and contributors, under the MIT licence. The Halilintar LM body is <a href="https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6">Concept Car 039</a> by Unity Fan.</p>
+    <p>Real place names, made-up road. <a href="https://github.com/chowkuanlaw/jalan-jauh">Source on GitHub</a></p>
+  </footer>
+  <script type="module" src="./src/landing/landing.js"></script>
+</body>
+</html>
