@@ -30,10 +30,12 @@ export function orbitCamera(cam,s,carPosition,orbit){
   cam.lookAt(aim)
   const scale=orbit.radius/max(cam.position.distanceTo(aim),2.71)
   const portrait=orbit.garage&&aspect<.93
-  const vertical=portrait?clamp(1.19/aspect,1.56,3.3):orbit.shift?clamp(1.73/aspect,1,1.98):clamp(1.42/aspect,1,2.4)
+  // In squarer windows the menu takes a larger share: step back and aside.
+  const tight=orbit.garage&&!portrait?1-smooth(1.3,1.75,aspect):0
+  const vertical=(1+.32*tight)*(portrait?clamp(1.19/aspect,1.56,3.3):orbit.shift?clamp(1.73/aspect,1,1.98):clamp(1.42/aspect,1,2.4))
   cam.fov=clamp(2*atan(tan(orbit.fov*PI/360)*scale*vertical)*180/PI,17,94)
   if(portrait)cam.setViewOffset(aspect,1,0,.303,aspect,1)
-  else if(orbit.shift)cam.setViewOffset(aspect,1,-orbit.shift*aspect*smooth(.65,1.24,aspect),0,aspect,1)
+  else if(orbit.shift)cam.setViewOffset(aspect,1,-(orbit.shift+.075*tight)*aspect*smooth(.65,1.24,aspect),0,aspect,1)
 }
 
 // The garage car on show. It turns by itself until someone takes hold of it,
