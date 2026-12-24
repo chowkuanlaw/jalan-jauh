@@ -181,7 +181,7 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Tanjung Senja',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={home:'Main menu',lobby:'Private drive',duoFinish:'Tanjung Senja',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=garageCars[s.garage]
     const mark=this.app.journey.option(s)
@@ -195,13 +195,13 @@ export class Menu {
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
         (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
-        row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
+        row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+row('home','Main menu','home')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
         body='<nav>'+row('resume','Resume','resume')+
           (t.active?row('duo-regroup','Regroup','duo'): '')+
           row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+
-          row('exitPair','End private drive','close')+'</nav>'
+          row('exitPair','End private drive','close')+row('home','Main menu','home')+'</nav>'
       }
       footer=hints(['select','Select','Enter'],['resume','Resume','Esc'])
       if(matchMedia('(pointer:coarse)').matches){
@@ -287,11 +287,12 @@ export class Menu {
         raceTable(s,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
-    if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
+    if(['restart','trial','endTrial','endRace','travel','bookmark','home'].includes(this.page)){
       const message={
         restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
         trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
+        home:[s.pair?'End the private drive?':s.competing?'Leave this race?':s.racing?'Leave this time trial?':'Leave this drive?',s.pair?'Going to the main menu ends the drive for both cars.':event?'Going to the main menu ends it. Your position and time will not be saved.':'Free drives are saved as you go. Carry on later from Saved drive in the pause menu.','Go to main menu','homeNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
         bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
         travel:[sections[this.choice||0].name,'Start a new drive here with your current car and paint.','Start drive','travelNow']
@@ -313,12 +314,12 @@ export class Menu {
       labelsMap.finish=h
       body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
         '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
-        raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
+        raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+row('home','Main menu','home')+'</div>'
       footer=hints(['select','Select','Enter'])
     }else if(this.page==='finish'){
       body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
         stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
-        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
+        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+row('home','Main menu','home')+'</div>'
       footer=hints(['select','Select','Enter'])
     }
     if(this.page==='photo'){
@@ -510,6 +511,8 @@ export class Menu {
     if(name.startsWith('sector-')){
       this.choice=Number(name.slice(7));this.go('travel');return
     }
+    if(name==='homeNow'){app.leave();return}
+    if(name==='home'&&this.page!=='home'&&!s.pair&&!(event&&s.started&&!s.finished)){app.leave();return}
     if(name==='trialNow'){app.restart(0,'trial');return}
     if(name==='freeNow'){app.restart(0,'drive');return}
     if(name==='endTrialNow'){s.mode='drive';app.trial.start(s);s.valid=false;s.penalty=0;app.applyPrefs();this.close();return}

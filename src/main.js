@@ -303,12 +303,23 @@ export class Strada {
       this.invalidate()
     }
   }
+  // Back to the lobby. A free drive is saved on the way out, so it can be
+  // picked up again from Saved drive. Events and private drives ask first.
+  leave(){
+    if(this.state.pair)this.duo.disconnect()
+    location.assign('./')
+  }
   action(name){
     if(!this.ready||this.menu.page)return
     const s=this.state,p=this.prefs
     if(name==='pause'||name==='photo'){
       this.audio.cue('confirm')
       this.menu.show(name)
+    }
+    if(name==='home'){
+      this.menu.show('pause')
+      this.menu.go('home')
+      return
     }
     if(name==='sound'){
       p.muted=!p.muted
