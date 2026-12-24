@@ -160,7 +160,7 @@ function floorAt(w,origin,up,travel,point){
 
 export function attachFlex(car){
   const {data,material,rims}=car
-  const casing=data.variant===6?{lip:.338,stroke:.0068,front:.438}:casings[data.id]
+  const casing={6:{lip:.338,stroke:.0068,front:.438},7:{lip:.247,stroke:.0085,front:.421},8:{lip:.24,stroke:.0085,front:.484}}[data.variant]??casings[data.id]
   if(data.lite||!casing)return
   if(car.updateFlex)return car.updateFlex
   const source=wheelShader(material.vertexShader)

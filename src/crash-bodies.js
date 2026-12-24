@@ -19,11 +19,16 @@ const q=new Quaternion(),delta=new Quaternion()
 const cabins=[
   {roof:1.473,lip:.76,glass:-1.09,cowl:.951,start:-.15,end:1.68,hatch:.932,shoulder:3.21},
   {roof:1.647,lip:.891,glass:-1.19,cowl:1.083,start:-.235,end:1.73,hatch:1.017,shoulder:3.52},
-  {roof:1.742,lip:.873,glass:-1.69,cowl:1.066,start:-.51,end:2.035,hatch:.983,shoulder:4.87}
+  {roof:1.742,lip:.873,glass:-1.69,cowl:1.066,start:-.51,end:2.035,hatch:.983,shoulder:4.87},
+  // Garage bodies 7 and 8: the crossover and the rally hatchback.
+  {roof:1.52,lip:.82,glass:-1.2,cowl:1.02,start:-.45,end:1.72,hatch:1.1,shoulder:3.4},
+  {roof:1.45,lip:.72,glass:-.8,cowl:.98,start:.05,end:1.55,hatch:1.02,shoulder:3.4}
 ]
-const hulls=Array.from({length:6},(_,index)=>{
-  const id=index%3,{nose,tail}=setup[id]
-  const cabin=cabins[index-3]
+const special={7:[0,3],8:[2,4]}
+const hulls=Array.from({length:9},(_,index)=>{
+  if(index===6)return null
+  const id=special[index]?.[0]??index%3,{nose,tail}=setup[id]
+  const cabin=cabins[special[index]?.[1]??index-3]
   const width=lineup[id].edge-.011,roof=cabin?.roof??[1.313,1.251,1.274][id]
   const shoulder=[.178,.137,.091][id]
   const planes=[]

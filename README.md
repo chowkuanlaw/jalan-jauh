@@ -4,7 +4,7 @@ A browser driving game on a 24 km Malaysian road: lake, rainforest, kampung, hig
 
 Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Strada)** by Leonxlnx and contributors, used under the [MIT licence](LICENSE). The engine, road, scenery, sound and the three Verona cars are their work.
 
-**[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, a car with `/play?car=0` to `3`, or a mode with `/play?mode=race` or `trial`.
+**[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, a car with `/play?car=0` to `5`, or a mode with `/play?mode=race` or `trial`.
 
 ## What is different here
 
@@ -15,10 +15,12 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 - An istana with tiered roofs on the lake island and coconut palms at the lighthouse, built by the scripts in `tools/istana`
 - Six renamed stages: Tasik Kenyir, Hutan Belum, Kampung Muara, Lembah Bertam, Banjaran Titiwangsa and Pantai Senja
 - No snow on the mountain pass, green ranges, and km/h by default
-- A fourth car, the **Rimau Halilintar LM**, a Le Mans-style racer
+- Right-hand-drive cockpits, with the driver, wheel, instruments and mirrors on the right
+- Three more cars: the **Rimau Halilintar LM**, a Le Mans-style racer, the **Seladang X**, a turbo crossover, and the **Keris Rally**, a rally hatchback. They share the handling of the Falco R, Corsa 6S and Strale 82
+- Multiplayer rooms for up to six drivers
 - A Merdeka livery in blue, white and red, and the Jalur Gemilang at the final lighthouse
 
-Place names are used for atmosphere. The road is fictional. The shop names are invented. The lighthouse, distant hillside villages and the cockpits (steering wheel on the left) are still those of the original game.
+Place names are used for atmosphere. The road is fictional. The shop names are invented. The lighthouse and the distant hillside villages are still those of the original game.
 
 ## Controls
 
@@ -44,7 +46,7 @@ Node 22 or later.
 npm install
 npm run dev      # local server
 npm run build    # production files in dist/
-npm test         # 400 checks
+npm test         # 410 checks
 ```
 
 `npm run build` makes a static site. 
@@ -59,5 +61,7 @@ Rooms use [Supabase Realtime](https://supabase.com/docs/guides/realtime) broadca
 
 - **Strada** © its contributors, [MIT](LICENSE). The original documentation is in [their repository](https://github.com/Leonxlnx/Strada)
 - **Halilintar LM body**: "[FREE Concept Car 039 - public domain (CC0)](https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6)" by Unity Fan. The author dedicates it to the public domain. Sketchfab lists it under its Free Standard licence. It was converted to the game's format, simplified and given a number plate
+- **Seladang X body**: "[Geely Coolray (2024)](https://sketchfab.com/3d-models/geely-coolray-2024-4200138ec0b640b98defde1481bfe165)" by geyges, under the [Sketchfab Free Standard licence](https://sketchfab.com/licenses). Converted, reduced from 1.4 million to 160,000 triangles, with the interior and badges removed. The licence covers its use in this game, not reuse of the model on its own
+- **Keris Rally body**: "[2000 Proton Satria Neo S2000](https://sketchfab.com/3d-models/2000-proton-satria-neo-s2000-341394f96a824c818a830cbcb44ea6f6)" by [zairiqzairiqpixarcarsbfdi](https://sketchfab.com/zairiqzairiqpixarcarsbfdi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted and repainted, with the badges, sponsor marks, crew names, race number and registration removed
 - [three.js](THREE-LICENSE.txt) and [qrcode-generator](QR-LICENSE.txt), both MIT
 - [Overpass](https://github.com/RedHatOfficial/Overpass) typeface on the landing page, SIL Open Font License

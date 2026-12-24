@@ -1,4 +1,4 @@
-import {Vector3,Vector4} from 'three'
+import {Vector2,Vector3,Vector4} from 'three'
 import {makeGrip} from './cockpit-hands.js'
 
 // All points in shell space, in metres. The three pairs of aperture
@@ -11,8 +11,16 @@ export const cabins=[
   {rail:[.741,.345,1.199,.825],rake:[.667,1.057,1.826,2.046],helm:[.803,-.318,.321,10.8],rest:.093}
 ]
 
-export function attachCabin(params,id){
-  const {rail,rake,helm,rest}=cabins[id]
+// Bodies with a taller or shorter cabin than their chassis. The fittings move
+// up and back together, and the openings follow that car's own glass.
+const fitted={
+  7:{shift:[.2,.08],rail:[.753,.27,1.22,.82],rake:[1.04,1.84,1.75,1.35],pane:[.93,-1.4,2.12]},
+  8:{shift:[.09,.12],rail:[.716,.25,1.31,.86],rake:[.68,1.85,2,1.15],pane:[.93,-1.1,2.1]}
+}
+export function attachCabin(params,id,variant=id){
+  const own=fitted[variant],{helm,rest}=cabins[id],{rail,rake}=own??cabins[id]
+  params.cabinShift={value:new Vector2(...(own?.shift??[0,0]))}
+  params.paneLimits={value:new Vector3(...(own?.pane??[.73,-1.32,1.69]))}
   const [y,z,angle,ratio]=helm
   params.cabinRail={value:new Vector4(...rail)}
   params.cabinRake={value:new Vector4(...rake)}
@@ -55,6 +63,8 @@ export function attachCabin(params,id){
 export const glazing=/*glsl*/`
 #ifndef LITE
 uniform mat4 modelMatrix;
+uniform vec2 cabinShift;
+uniform vec3 paneLimits;
 uniform vec4 cabinRail, cabinRake, cabinColumn, cabinMotion;
 uniform vec4 cabinLeft, cabinRight, cabinReach;
 
@@ -250,8 +260,8 @@ vec3 cabinView(vec3 p,vec3 view,vec3 reflected,float shade){
   // The body transform is rigid. Row multiplication by the rotation is
   // its inverse, so heading, road banking, pitch and roll all cancel.
   vec3 d=(-view)*mat3(modelMatrix);
-  bool vintage=wheelFinish.w>1.5;
-  bool track=wheelFinish.w==1.;
+  bool vintage=wheelFinish.w>1.5&&wheelFinish.w<6.5;
+  bool track=wheelFinish.w==1.||wheelFinish.w==8.;
   vec3 uvw=vec3(0.);
   vec2 hit=vec2(4.,0.);
   cabinParts(p,d,vintage,track,hit,uvw);

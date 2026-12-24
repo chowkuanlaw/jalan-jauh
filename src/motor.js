@@ -5,7 +5,7 @@ import {setupArm,moveArm} from './wishbone.js'
 import {designFor,gridDesign,liveryShader} from './livery.js'
 import {localVehicles} from './fleet.js'
 import {LENGTH} from './route.js'
-import {binary} from './asset.js'
+import {asset,binary} from './asset.js'
 import {plateTexture,plateBoxes,plateRow} from './number-plates.js'
 import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
@@ -17,12 +17,19 @@ export const lineup = [
   {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
   {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
 ]
-// The fourth garage car is a separate body on the Falco R chassis, so the
-// physics, sound, cockpit and race tables keep their three measured cars.
+// The later garage cars are separate bodies on one of the three measured
+// chassis, which supply the physics, sound, cockpit and race tables.
 export const RACER=3
-export const garageCars=[...lineup,{...lineup[1],make:'Rimau',name:'Halilintar LM',type:'Le Mans prototype V10',base:1,tint:1}]
-export const chassisOf=i=>i===RACER?1:i
-export const modelOf=i=>i===RACER?6:i
+const bodies=[
+  {base:1,model:6,make:'Rimau',name:'Halilintar LM',type:'Le Mans prototype V10',tint:1},
+  {base:0,model:7,make:'Seladang',name:'Seladang X',type:'Tuned turbo crossover',year:'2024',tint:7},
+  {base:2,model:8,make:'Keris',name:'Keris Rally',type:'Rally hatchback',year:'2009',tint:2}
+]
+export const garageCars=[...lineup,...bodies.map(b=>({...lineup[b.base],...b}))]
+export const chassisOf=i=>garageCars[i]?.base??i
+export const modelOf=i=>garageCars[i]?.model??i
+// Half the distance between the rear and front wheel centres.
+const tracks={6:[.7445,.8291]}
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
@@ -35,13 +42,15 @@ export async function vehicleData(id,lite=false){
   const res=await binary('./models/'+id+(lite?'-lite':'')+'.car')
   if(!res.ok) throw Error('Vehicle '+id+' unavailable')
   const buf=await res.arrayBuffer()
-  if(new Uint32Array(buf,0,1)[0]!==0x31525453) throw Error('Invalid vehicle data')
+  const mapped=new Uint32Array(buf,0,1)[0]===0x32525453
+  if(!mapped&&new Uint32Array(buf,0,1)[0]!==0x31525453) throw Error('Invalid vehicle data')
   const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
   let p=28
   function group(){
     const [n,i]=new Uint32Array(buf,p,2);p+=8
     const v=new Int16Array(buf,p,n*8);p+=n*16
     const idx=new Uint32Array(buf,p,i);p+=i*4
+    const uv=mapped?new Uint16Array(buf,p,n*2):null;if(uv)p+=n*4
     const g=new T.BufferGeometry()
     const pos=new Float32Array(n*3), normal=new Int16Array(n*3), surface=new Uint8Array(n*2)
     for(let k=0;k<n;k++){
@@ -54,18 +63,23 @@ export async function vehicleData(id,lite=false){
     g.setAttribute('position',new T.BufferAttribute(pos,3))
     g.setAttribute('normal',new T.BufferAttribute(normal,3,true))
     g.setAttribute('finish',new T.BufferAttribute(surface,2))
+    if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
     g.setIndex(new T.BufferAttribute(idx,1))
     g.computeBoundingSphere()
     return g
   }
   const variant=id
-  const label=id===6?garageCars[RACER].name:localVehicles[id-3]??lineup[id]?.name
-  return prepareCalipers({id:id===6?1:id%3,variant,label,lite,offset,tracks:id===6?[.7445,.8291]:[offset,offset],radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+  const own=garageCars.find(c=>c.model===id)
+  const label=own?own.name:localVehicles[id-3]??lineup[id]?.name
+  return prepareCalipers({id:own?own.base:id%3,variant,label,lite,offset,mapped,tracks:tracks[id]??[offset,offset],radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
 varying vec2 vFinish;
 attribute vec2 finish;
+#ifdef COACH_MAP
+varying vec2 vSkin;
+#endif
 #ifndef LITE
 uniform vec3 playerDir,playerPos;
 #endif
@@ -77,6 +91,9 @@ void main(){
   vWorld=(modelMatrix*vec4(position,1.)).xyz;
   wheelFrame(vWorld);
   vFinish=finish*vec2(1.,1./255.);
+  #ifdef COACH_MAP
+  vSkin=uv;
+  #endif
   gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
 }`
 const fragmentShader=/*glsl*/`
@@ -89,6 +106,10 @@ uniform float odometer,damp,rain;
 uniform sampler2D beads;
 uniform samplerCube probe;
 uniform float brake, lamps, interiorShade, reverse;
+#ifdef COACH_MAP
+uniform sampler2D coachMap;
+varying vec2 vSkin;
+#endif
 #ifdef LITE
 uniform vec4 mirrorLamps;
 #endif
@@ -123,6 +144,7 @@ vec3 finishColor(int m){
   if(m==18)return vec3(.092,.091,.088);
   if(m==19)return vec3(.018,.021,.023);
   if(m==20)return vec3(.39,.357,.293);
+  if(m==21)return vec3(.33,.35,.37);
   return vec3(.11);
 }
 void main(){
@@ -132,6 +154,18 @@ void main(){
   float occ=vFinish.y;
   int m=int(vFinish.x+.5);
   vec3 base=finishColor(m);
+  #ifdef COACH_MAP
+  // The rally car's panels, mesh, lamps and wheels are drawn on one image.
+  // Alpha marks the painted areas, which take the colour chosen in the menu.
+  vec3 lampPrint=vec3(0.);
+  if(m==22||m==23){
+    vec4 print=texture2D(coachMap,vSkin,-.4);
+    bool lens=m==22;
+    m=print.a>.75?0:lens?1:vWheel.x>=0.?4:3;
+    if(lens)lampPrint=print.rgb;
+    base=m==0?paintRGB*clamp(print.r*1.13,0.,1.):print.rgb*mix(print.rgb,vec3(1.),.45);
+  }
+  #endif
   // Malaysian number plates: white characters pressed on black.
   if(vWheel.x<0.){
     bool back=vLocal.z>0.;
@@ -152,7 +186,7 @@ void main(){
   float satin=float(m==0&&coachFinish.y==1.);
   float nacre=float(m==0&&coachFinish.y==2.);
   float clear=float(m==0||m==1||m==2||m==7||m==14);
-  float metal=float(m==4||m==5||m==15||m==17);
+  float metal=float(m==4||m==5||m==15||m==17||m==21);
 #ifndef LITE
   if(vWheel.x>=0.){
     // Keep an anodised finish on the Strale spokes and Falco centre lock.
@@ -269,12 +303,12 @@ void main(){
 #ifndef LITE
   // Only the four bonded window groups. The headlight lenses and
   // reversing camera use the same material tag beyond these limits.
-  bool windowPane=m==1&&vLocal.y>.73&&vLocal.z> -1.32&&vLocal.z<1.69;
+  bool windowPane=m==1&&vLocal.y>paneLimits.x&&vLocal.z>paneLimits.y&&vLocal.z<paneLimits.z;
   float transmission=1.;
   if(windowPane){
     // Measure against the side rail in rest space. Denting the glass
     // changes specular normals while its tint stays with the pane.
-    float door=step(cabinRail.x-.102,abs(vLocal.x)+cabinRail.y*(vLocal.y-1.));
+    float door=step(cabinRail.x-.102,abs(vLocal.x)+cabinRail.y*(vLocal.y-cabinShift.x-1.));
     float rear=(1.-door)*step(.30,vLocal.z);
     transmission=.735-.102*door-.082*rear;
     spec=.151+.026*damp+.052*door+.015*rear;
@@ -290,7 +324,7 @@ void main(){
   vec3 reflection=max(vec3(.0),(env-.227)*1.266+.217)*(1.09+.227*f);
   vec3 color=lit*(1.-.59*coat)+reflection*coat;
 #ifndef LITE
-  if(windowPane)color=mix(cabinView(vLocal,V,reflection,shade)*transmission,
+  if(windowPane)color=mix(cabinView(vLocal-vec3(0.,cabinShift),V,reflection,shade)*transmission,
                           reflection*vec3(.923,.968,1.),coat);
 #endif
   color+=sparkle;
@@ -384,6 +418,18 @@ void main(){
     color=mix(color,color*.42,.75);
     color+=vec3(.80,.90,1.)*max(a,b)*(.34+1.7*lamps)+vec3(.35,.42,.5)*lamps*.22;
   }
+  #ifdef COACH_MAP
+  if(lampPrint.r>0.){
+    color=mix(color,lampPrint*(ambient*1.2+.12),.72);
+    float red=smoothstep(.12,.4,lampPrint.r-max(lampPrint.g,lampPrint.b));
+    color+=vLocal.z>0.?lampPrint*red*(.35+brake*2.6):vec3(.93,.96,1.)*pow(dot(lampPrint,vec3(.333)),2.)*lamps*1.5;
+  }
+  #endif
+  if(m==21){
+    // Bright reflector bowls inside the lamp units.
+    float bowl=pow(nv,3.);
+    color+=vec3(.86,.93,1.)*(.10+(.42+1.9*bowl)*lamps);
+  }
   if(m==10){
     if(vLocal.z< -1.38&&wheelFinish.w<2.5){
       // Narrow forward lobe, a slower roll-off on a raised lamp at
@@ -413,6 +459,17 @@ void main(){
   if(m==9 || (m==8 && brake>.1)) tag+=.116;
   gl_FragColor=vec4(aerial(color,P),tag);
 }`
+const skins=new Map()
+function coachImage(variant){
+  if(!skins.has(variant)){
+    const map=typeof Image==='undefined'?new T.Texture():new T.TextureLoader().load(asset('./surface/garage-'+variant+'.webp'))
+    map.name='Coachwork '+variant
+    map.flipY=false;map.premultiplyAlpha=false
+    map.anisotropy=8;map.colorSpace=T.NoColorSpace
+    skins.set(variant,map)
+  }
+  return skins.get(variant)
+}
 export class Motor extends T.Group{
   constructor(data,common,lib,tint,sharedLayout){
     super()
@@ -429,11 +486,12 @@ export class Motor extends T.Group{
       uniforms.surfaceTag={value:.04}
       uniforms.coatState={value:new T.Vector4(.85,.044,.044,.174)}
       uniforms.sillState={value:new T.Vector3(.018,.018,0)}
-      this.updateCabin=attachCabin(uniforms,data.id)
+      this.updateCabin=attachCabin(uniforms,data.id,data.variant)
     }
+    if(data.mapped)uniforms.coachMap={value:coachImage(data.variant)}
     this.updateRolling=attachRolling(this)
     this.material=new T.ShaderMaterial({vertexShader,fragmentShader:lib+fragmentShader,uniforms,
-      side:T.DoubleSide,defines:data.lite?{LITE:1}:{}})
+      side:T.DoubleSide,defines:{...(data.lite?{LITE:1}:{}),...(data.mapped?{COACH_MAP:1}:{})}})
     this.shell=new T.Mesh(data.body,this.material)
     this.shell.name=data.label??lineup[data.id].name
     this.add(this.shell)

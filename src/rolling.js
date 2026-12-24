@@ -6,6 +6,7 @@ import {machining} from './machining.js'
 const profile=[
   [.262,.145,5],[.273,.147,7],[.221,.128,5],
   [.235,.126,5],[.243,.139,6],[.188,.111,12],[.335,.152,5],
+  [.249,.110,5],[.243,.131,15],
 ]
 
 // Integrate a periodic spoke pattern over the 7.28 ms optics exposure.

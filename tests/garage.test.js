@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {garageCars,lineup,chassisOf,modelOf,vehicleData,colours} from '../src/motor.js'
+import {plateBoxes} from '../src/number-plates.js'
+import {Drive} from '../src/drive.js'
+
+const page=readFileSync('index.html','utf8')
+globalThis.fetch=async path=>new Response(readFileSync('public/'+String(path).replace(/^(\.\/|\/)/,'')))
+test('Every garage car has a chassis, a body, a mirror stand-in, a page entry and photos',()=>{
+  assert.equal(garageCars.length,6)
+  for(const [i,car] of garageCars.entries()){
+    assert(chassisOf(i)<3&&lineup[chassisOf(i)])
+    assert(colours[car.tint])
+    assert.equal(car.power,lineup[chassisOf(i)].power)
+    for(const end of ['','-lite'])assert(existsSync('public/models/'+modelOf(i)+end+'.car'))
+    assert(page.includes('<button type="button" class="numberplate" data-car="'+i+'" aria-pressed="false">'+car.name))
+    for(const photo of ['car-'+i,'home-'+i,'home-'+i+'-tall'])assert(existsSync('public/landing/'+photo+'.webp'),photo)
+  }
+  assert.equal(new Set(garageCars.map(c=>c.name)).size,6)
+  assert(!/proton|geely|coolray|satria|x50/i.test(garageCars.map(c=>c.make+c.name+c.type).join()))
+})
+for(const id of [4,5])test(garageCars[id].name+' stands on its wheels with its plates, lamps and glass in place',async()=>{
+  for(const lite of [false,true]){
+    const d=await vehicleData(modelOf(id),lite)
+    const p=d.body.attributes.position,f=d.body.attributes.finish,n=p.count
+    assert.equal(d.id,chassisOf(id))
+    const tags=new Set(),low=[9,9,9],high=[-9,-9,-9],w=d.wheel.attributes.position
+    for(let i=0;i<n;i++){tags.add(f.getX(i));for(let k=0;k<3;k++){low[k]=Math.min(low[k],p.array[3*i+k]);high[k]=Math.max(high[k],p.array[3*i+k])}}
+    for(const t of [1,11,21])assert(tags.has(t),'Missing finish '+t)
+    let r=0;for(let i=0;i<w.count;i++)r=Math.max(r,Math.hypot(w.getY(i),w.getZ(i)))
+    assert(Math.abs(r-d.radius)<.006)
+    assert(low[1]>.08&&high[1]<1.72&&high[0]<1.09&&low[0]>-1.09)
+    assert(Math.abs(high[0]+low[0])<.04)
+    assert(d.front<0&&d.rear>0&&Math.abs(d.rear-d.front-[2.54,2.77,2.49][d.id])<.16)
+    assert(d.body.index.count/3<(lite?36000:155000))
+    if(d.mapped)assert.equal(d.body.attributes.uv.count,n)
+    for(const [lo,hi,z,half] of plateBoxes(d.variant)){
+      let found=0
+      for(let i=0;i<n;i++)if(f.getX(i)===11&&p.getY(i)>=lo-.002&&p.getY(i)<=hi+.002&&p.getZ(i)*Math.sign(z)>Math.abs(z)&&Math.abs(p.getX(i))<=half+.005)found++
+      assert(found>=4,'No plate at '+z)
+    }
+  }
+})
+test('A garage car keeps the handling of its chassis',()=>{
+  for(const [i] of garageCars.entries()){
+    const s=new Drive();s.select(chassisOf(i),i);s.reset(0,'drive')
+    assert.equal(s.garage,i);assert.equal(s.carId,chassisOf(i))
+  }
+})

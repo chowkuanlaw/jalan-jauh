@@ -4,8 +4,9 @@ export const registrations=['WJJ 2412','VKE 1688','BQM 707','JTR 5521','PKD 318'
   'MCX 8135','CDA 4470','TBW 926','DDR 1957','RAF 3108','SYB 7764','QAA 5150','VMD 88']
 // Lower edge, upper edge, nearest z and half width, in body coordinates.
 const rear=[[.335,.443,2.2,.266],[.353,.461,2.28,.266],[.29,.398,2.1,.266],
-  [.369,.487,2.2,.266],[.398,.516,2.29,.266],[.416,.534,2.14,.266],[.4,.508,2.33,.262]]
-const front=[null,null,null,[.342,.436,-2.17,.196],[.379,.473,-2.24,.196],[.35,.446,-2.15,.196]]
+  [.369,.487,2.2,.266],[.398,.516,2.29,.266],[.416,.534,2.14,.266],[.4,.508,2.33,.262],[.535,.643,2.15,.262],[.665,.773,2.1,.262]]
+const front=[null,null,null,[.342,.436,-2.17,.196],[.379,.473,-2.24,.196],[.35,.446,-2.15,.196],
+  null,[.44,.534,-2.14,.196],[.455,.549,-2.03,.196]]
 export const plateBoxes=variant=>[rear[variant]??[0,0,0,0],front[variant]??[0,0,0,0]]
 export const plateRow=t=>1+Math.floor(Math.abs((t.phase??0)*7.3+(t.grid??0)))%15
 let texture

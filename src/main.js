@@ -95,7 +95,7 @@ export class Strada {
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
     // The landing page links straight to a car or a stage.
-    const car=/^[0-3]$/.test(params.get('car')??'')?Number(params.get('car')):this.prefs.car
+    const car=/^[0-5]$/.test(params.get('car')??'')?Number(params.get('car')):this.prefs.car
     if(car)await this.select(car)
     else{this.prefs.car=0;this.applyDesign()}
     this.applyPrefs()
