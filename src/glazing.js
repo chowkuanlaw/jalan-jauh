@@ -15,6 +15,7 @@ export const cabins=[
 // up and back together, and the openings follow that car's own glass.
 const fitted={
   7:{shift:[.2,.08],rail:[.753,.27,1.22,.82],rake:[1.04,1.84,1.75,1.35],pane:[.93,-1.4,2.12]},
+  ...Object.fromEntries([9,10,11,12,13,14,15].map(i=>[i,{shift:[-.35,.3],rail:[.5,.3,1.1,.8],rake:[.7,1.5,1.6,2],pane:[9,9,9]}])),
   8:{shift:[.09,.12],rail:[.716,.25,1.31,.86],rake:[.68,1.85,2,1.15],pane:[.93,-1.1,2.1]}
 }
 export function attachCabin(params,id,variant=id){

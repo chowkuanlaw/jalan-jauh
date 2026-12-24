@@ -196,3 +196,11 @@ kbd{display:inline-block;min-width:2em;padding:.24em .55em .06em;text-align:cent
 .board .circuit{height:clamp(56px,16vh,150px);fill:none;stroke:#fff;stroke-width:5;stroke-linejoin:round}
 .board .circuit line{stroke:var(--yellow);stroke-width:6}
 .board svg[hidden]{display:none}
+
+/* Thirteen cars: two rows on a wide screen, one that slides on a small one */
+.pick{max-height:7.4rem}
+@media (max-width:900px),(max-height:520px){
+  .pick{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:3px;margin:-3px}
+  .pick::-webkit-scrollbar{display:none}
+  .numberplate{flex:none;white-space:nowrap}
+}

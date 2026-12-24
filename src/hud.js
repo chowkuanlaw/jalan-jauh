@@ -94,8 +94,9 @@ export class HUD{
     this.imperial=p.imperial
     this.compact=p.layout===1
     this.root.classList.toggle('compact',this.compact)
-    this.root.querySelector('.instruments').hidden=p.camera===4
-    this.dialVisible=p.camera!==4
+    this.seated=p.camera===4
+    this.dialVisible=this.open||!this.seated
+    this.root.querySelector('.instruments').hidden=!this.dialVisible
     this.nextMap=0
   }
   peer(value){
@@ -118,6 +119,8 @@ export class HUD{
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
   }
   update(s,now,fps){
+    // An open cockpit leaves room for the dial, and has no map of its own.
+    if(!!s.formula!==this.open){this.open=!!s.formula;this.dialVisible=this.open||!this.seated;this.root.querySelector('.instruments').hidden=!this.dialVisible}
     const section=stageAt(s.d)
     const dest=Math.min(LENGTH,LINE+(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)

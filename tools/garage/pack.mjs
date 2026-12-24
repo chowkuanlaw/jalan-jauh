@@ -39,7 +39,7 @@ export function plate(y0,y1,z,hw,side){
 }
 // Furthest surface towards one end of the car behind a rectangle.
 export function face(groups,y0,y1,hw,side){let m=0;for(const g of groups)if(g.kind==='body')for(let k=0;k<g.pos.length;k+=3)if(Math.abs(g.pos[k])<hw&&g.pos[k+1]>y0&&g.pos[k+1]<y1&&g.pos[k+2]*side>1.6)m=Math.max(m,g.pos[k+2]*side);return m*side}
-export function build(file,groups,h,{body,wheel,err}){
+export function build(file,groups,h,{body,wheel,err,extra,scale=12000}){
   const uvs=groups.some(g=>g.uv)
   const total=k=>groups.filter(g=>(g.kind==='wheel')===(k==='wheel')).reduce((n,g)=>n+g.idx.length/3,0)
   const rate={body:body/total('body'),wheel:wheel/total('wheel')}
@@ -68,13 +68,13 @@ export function build(file,groups,h,{body,wheel,err}){
   for(const g of out)for(let a=0;a<g.pos.length/3;a++){const o=g.kind==='wheel'?R:[0,0,0];for(let q=0;q<3;q++)pts.push(g.pos[a*3+q]+o[q]);for(let q=0;q<3;q++)pts.push(g.nor[a*3+q])}
   fs.writeFileSync(B+'/ao.in',Buffer.concat([Buffer.from(new Int32Array([tris.length/9,pts.length/6]).buffer),f32(tris),f32(pts)]))
   execFileSync(B+'/ao',[B+'/ao.in',B+'/ao.out']);const ao=fs.readFileSync(B+'/ao.out');let at=0
-  for(const g of out){g.ao=ao.subarray(at,at+g.pos.length/3);at+=g.pos.length/3}
+  for(const g of out){g.ao=ao.subarray(at,at+g.pos.length/3);if(g.part==='helm')g.ao=g.ao.map(v=>Math.max(v,170));at+=g.pos.length/3}
   const pack=list=>{
     let nv=0,ni=0;for(const g of list){nv+=g.pos.length/3;ni+=g.idx.length}
     const v=new Int16Array(nv*8),ix=new Uint32Array(ni),uv=new Uint16Array(nv*2);let a=0,k=0
     for(const g of list){
       for(let q=0;q<g.pos.length/3;q++){
-        for(let r=0;r<3;r++){v[(a+q)*8+r]=Math.round(g.pos[q*3+r]*12000);v[(a+q)*8+3+r]=Math.round(Math.max(-1,Math.min(1,g.nor[q*3+r]))*32767)}
+        for(let r=0;r<3;r++){v[(a+q)*8+r]=Math.round(g.pos[q*3+r]*scale);v[(a+q)*8+3+r]=Math.round(Math.max(-1,Math.min(1,g.nor[q*3+r]))*32767)}
         v[(a+q)*8+6]=g.tag;v[(a+q)*8+7]=g.ao[q]
         if(uvs)for(let r=0;r<2;r++)uv[(a+q)*2+r]=Math.round(Math.max(0,Math.min(1,g.uv[q*2+r]))*65535)
       }
@@ -85,9 +85,12 @@ export function build(file,groups,h,{body,wheel,err}){
     return [Buffer.from(new Uint32Array([nv,ni]).buffer),Buffer.from(v.buffer),Buffer.from(ix.buffer),...(uvs?[Buffer.from(uv.buffer)]:[])]
   }
   // Calipers go last, in rim order, so the game can steer them with the wheels.
-  const bodyList=[...out.filter(g=>g.kind==='body'),...out.filter(g=>g.kind==='caliper').sort((a,b)=>a.wheel-b.wheel)]
+  const bodyList=[...out.filter(g=>g.kind==='body'&&!g.part),...out.filter(g=>g.kind==='caliper').sort((a,b)=>a.wheel-b.wheel)]
   const head=Buffer.alloc(28);head.writeUInt32LE(uvs?0x32525453:0x31525453,0);[offset,radius,frontR,R[2],F[2],tail].forEach((x,i)=>head.writeFloatLE(x,4+i*4))
-  fs.writeFileSync(file,Buffer.concat([head,...pack(bodyList),...pack(out.filter(g=>g.kind==='wheel'))]))
+  // Open-wheel cars add a turning steering wheel and a driver, with where the
+  // wheel turns, the front track and how much narrower the front tyres are.
+  const more=extra?[...pack(out.filter(g=>g.part==='helm')),...pack(out.filter(g=>g.part==='driver')),f32([...extra.pivot,extra.front,extra.slim])]:[]
+  fs.writeFileSync(file,Buffer.concat([head,...pack(bodyList),...pack(out.filter(g=>g.kind==='wheel')),...more]))
   return out
 }
 export function preview(file,groups,h,colour){

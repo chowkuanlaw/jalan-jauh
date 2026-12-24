@@ -29,6 +29,32 @@ export function normalizedPaint(colours,i,value){
 }
 export const liveryShader=/*glsl*/`
 uniform vec4 coachFinish;
+#ifdef FORMULA
+// Grand Prix cars: a second colour in one of four layouts, drawn from the
+// shape alone. No sponsors, no team marks.
+uniform vec4 teamLook;
+vec3 teamPaint(vec3 c,vec3 p){
+  float aa=clamp(max(length(dFdx(p)),length(dFdy(p)))*.7,.0006,.08);
+  float x=abs(p.x),y=p.y,z=p.z,m=0.;
+  if(teamLook.w<.5){
+    m=smoothstep(-aa,aa,y-.69+.085*(z-.2))*smoothstep(-aa,aa,z-.02);
+    m=max(m,1.-smoothstep(-aa,aa,z+2.33-.3*x));
+  }else if(teamLook.w<1.5){
+    float s=z-1.15*(y-.45);
+    m=smoothstep(.22,.26,x)*max(1.-smoothstep(.13-aa,.13+aa,abs(s-.62)),1.-smoothstep(.03-aa,.03+aa,abs(s-.86)));
+    m=max(m,(1.-smoothstep(.055-aa,.055+aa,x))*(1.-smoothstep(-aa,aa,z+.95)));
+  }else if(teamLook.w<2.5){
+    float line=.40+.075*sin(z*1.7+.6)+.05*z;
+    m=1.-smoothstep(-aa,aa,y-line);
+  }else{
+    float s=z+.75*x;
+    m=1.-smoothstep(.09-aa,.09+aa,abs(s+1.55));
+    m=max(m,1.-smoothstep(.035-aa,.035+aa,abs(s+1.33)));
+    m=max(m,smoothstep(-aa,aa,z-1.15*(y-.5)-.95));
+  }
+  return mix(c,teamLook.rgb,m);
+}
+#endif
 vec3 forgedRim(float tone){
   return tone<1.5?vec3(.438,.447,.457):tone<2.5?vec3(.517,.309,.137):vec3(.069,.073,.079);
 }

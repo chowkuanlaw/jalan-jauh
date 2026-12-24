@@ -9,17 +9,17 @@ import {Drive} from '../src/drive.js'
 const page=readFileSync('index.html','utf8')
 globalThis.fetch=async path=>new Response(readFileSync('public/'+String(path).replace(/^(\.\/|\/)/,'')))
 test('Every garage car has a chassis, a body, a mirror stand-in, a page entry and photos',()=>{
-  assert.equal(garageCars.length,6)
+  assert.equal(garageCars.length,13)
   for(const [i,car] of garageCars.entries()){
     assert(chassisOf(i)<3&&lineup[chassisOf(i)])
     assert(colours[car.tint])
-    assert.equal(car.power,lineup[chassisOf(i)].power)
+    if(!car.formula)assert.equal(car.power,lineup[chassisOf(i)].power)
     for(const end of ['','-lite'])assert(existsSync('public/models/'+modelOf(i)+end+'.car'))
     assert.match(page,new RegExp('<button type="button" class="numberplate" data-car="'+i+'" data-type="[^"]+" data-tint="'+car.tint+'" aria-pressed="false">'+car.name+'<'))
     for(const photo of ['car-'+i,'home-'+i,'home-'+i+'-tall'])assert(existsSync('public/landing/'+photo+'.webp'),photo)
   }
-  assert.equal(new Set(garageCars.map(c=>c.name)).size,6)
-  assert(!/proton|geely|coolray|satria|x50/i.test(garageCars.map(c=>c.make+c.name+c.type).join()))
+  assert.equal(new Set(garageCars.map(c=>c.name)).size,13)
+  assert(!/proton|geely|coolray|satria|x50|ferrari|mclaren|mercedes|red ?bull|aston|alpine|cadillac|\bf1\b/i.test(garageCars.map(c=>c.make+c.name+c.type).join()))
 })
 for(const id of [4,5])test(garageCars[id].name+' stands on its wheels with its plates, lamps and glass in place',async()=>{
   for(const lite of [false,true]){
@@ -73,4 +73,21 @@ test('The garage car turns by itself, waits while it is held and spins in after 
   table.hold();assert.equal(run(2),0);assert(run(3)>0)
   // A stalled frame must not throw the car round.
   const before=orbit.azimuth;table.tick(orbit,9);assert(Math.abs(orbit.azimuth-before)<.1)
+})
+test('The Grand Prix cars carry their own wheel, driver, hubs and performance',async()=>{
+  const cars=garageCars.map((c,i)=>[i,c]).filter(([,c])=>c.formula)
+  assert.equal(cars.length,7)
+  for(const [i,car] of cars)for(const lite of [false,true]){
+    const d=await vehicleData(modelOf(i),lite),p=d.body.attributes.position.array
+    let low=9,high=-9,nose=9,tail=-9,wide=0
+    for(let k=0;k<p.length;k+=3){wide=Math.max(wide,Math.abs(p[k]));low=Math.min(low,p[k+1]);high=Math.max(high,p[k+1]);nose=Math.min(nose,p[k+2]);tail=Math.max(tail,p[k+2])}
+    assert(nose>-3.01&&nose<-2.8&&tail>2.2&&tail<2.6,car.name+' '+nose+' '+tail)
+    assert(wide<1.02&&low>-.02&&high<1.3,car.name)
+    assert(Math.abs(d.front+d.rear)<.01&&d.rear-d.front>3.2&&d.rear-d.front<3.6)
+    assert(d.slim>.8&&d.slim<.95&&d.helm.index.count>300&&d.driver.index.count>300)
+    assert(d.body.index.count/3<(lite?36000:125000))
+  }
+  const s=new Drive();s.select(1,6);s.reset(0,'drive')
+  assert(s.formula&&s.car.power===1000&&s.maxRPM===12000)
+  s.select(1,3);assert(!s.formula&&s.car.power===702)
 })

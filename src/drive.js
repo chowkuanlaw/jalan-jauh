@@ -2,10 +2,10 @@ import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
-import {lineup,chassisOf} from './motor.js'
+import {garageCars,chassisOf} from './motor.js'
 import {onCircuit,startLaps,TRIAL_LAPS} from './venue.js'
 import {clamp,gapTo,heading,lapsApart,racingLine,setLaps,stageAt,LINE,MAX_LAPS,STAGE,LENGTH} from './route.js'
-import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
+import {specOf,tune,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
 import {scoreRace} from './race.js'
@@ -63,6 +63,7 @@ export class Drive {
     }
     this.carId=i
     this.garage=body
+    this.formula=!!garageCars[body]?.formula
     if(this.competing&&this.race)this.race.player.carId=i
     if(changed)resetRide(this)
     this.gear=1
@@ -85,8 +86,8 @@ export class Drive {
     this.select(this.carId)
     this.updateTraffic(0)
   }
-  get car(){return lineup[this.carId]}
-  get maxRPM(){return setup[this.carId].redline}
+  get car(){return specOf(this)}
+  get maxRPM(){return tune(this).redline}
   get kmh(){return abs(this.vel)*3.6}
   get timing(){return this.runTime+this.penalty}
   get racing(){return this.mode==='trial'}

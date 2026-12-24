@@ -1,7 +1,7 @@
 // How the computer drivers race on the circuit. They follow the racing line,
 // brake for the bends on it, and use the width of the track to go past.
 import {clamp,curve,gapTo,halfWidth,lineCurve,racingLine,smooth} from './route.js'
-const {abs,cos,max,min,sign,sin,sqrt}=Math
+const {abs,ceil,cos,max,min,sign,sin,sqrt}=Math
 
 const forward=t=>t.vel*cos(t.yaw)-t.sideVel*sin(t.yaw)
 // Keep the three kinds of car close enough to race each other.
@@ -10,6 +10,7 @@ const room=t=>2.5+min(1.1,1.7*abs(sin(t.yaw)))
 
 // The fastest speed from which every bend ahead can still be taken.
 export function circuitPace(t,level){
+  if(t.formula)return grandPrixPace(t,level)
   const p=t.driver,u=max(0,t.speed),wet=t.wetness
   const grip=(p.grip+1.15+1.35*level+balance[t.carId])*(1.06-.16*wet-.02*t.rain)
   const brake=(p.brake+2.1+1.5*level)*(1.05-.13*wet)
@@ -26,6 +27,22 @@ export function circuitPace(t,level){
   return sqrt(limit)
 }
 
+// Downforce grows with the square of the speed, so both the corner limit and
+// the brakes do. Work back from the furthest bend.
+function grandPrixPace(t,level){
+  const p=t.driver,u=max(0,t.speed),wet=t.wetness,skill=(.80+.075*level)*(1+(p.grip-7.29)*.06)
+  const mu=1.72*skill*(1-.17*wet-.02*t.rain),g=9.81,aero=.00031,away=t.offset||0
+  let v2=1.2e4
+  const reach=60+u*u/42
+  for(let i=ceil(reach/6)*6;i>=0;i-=6){
+    const d=t.d+i,k=max(abs(lineCurve(d)),away*abs(curve(d))*.8)
+    const style=1+.02*sin(p.phase+d*.0063)
+    const room=k-mu*style*g*aero
+    if(room>0)v2=min(v2,mu*style*g/room)
+    if(i>u*.12+2)v2+=2*6*mu*.80*g*(1+aero*v2)
+  }
+  return sqrt(v2)
+}
 export function circuitPlan(s,t){
   const race=s.race,u=max(0,t.speed),free=circuitPace(t,race.difficulty)
   const ahead=t.d+u*.42,line=racingLine(ahead)

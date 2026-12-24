@@ -5,7 +5,7 @@ import {Wire,isLocal} from './wire.js'
 import {frameOf,cleanName,readDriver} from './net-car.js'
 import {garageCars,colours} from './motor.js'
 import {countText,showCount} from './countdown.js'
-import {raceGrid,difficultyNames,raceAfterFinish} from './race.js'
+import {raceGrid,grandPrixRivals,difficultyNames,raceAfterFinish} from './race.js'
 import {weatherNames} from './climate.js'
 import {onCircuit,lapChoices,trackNames,trackQuery} from './venue.js'
 import {LENGTH,clamp,gapTo,roadPoint} from './route.js'
@@ -247,7 +247,9 @@ export class Room{
     if(this.humans<2&&!this.setup.ai){this.notice='Wait for another driver, or turn on computer cars.';this.refresh(true);return}
     const people=[this.me(),...[...this.peers.values()].map(({id,n,g,p,d})=>({id,n,g,p,d}))]
     for(let i=people.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[people[i],people[j]]=[people[j],people[i]]}
-    const bots=this.setup.ai?raceGrid.slice(0,SEATS-people.length).map((r,i)=>({id:'ai'+i,ai:1,n:r.name,g:r.carId,p:r.tint,d:[0,0,0]})):[]
+    // Computer cars match the host: Grand Prix cars on the circuit, or the usual field.
+    const mine=this.app.state.garage,fast=onCircuit&&garageCars[mine].formula?grandPrixRivals(mine):null
+    const bots=this.setup.ai?raceGrid.slice(0,SEATS-people.length).map((r,i)=>({id:'ai'+i,ai:1,n:r.name,g:fast?fast[i]:r.carId,p:fast?garageCars[fast[i]].tint:r.tint,d:[0,0,0]})):[]
     const m={ev:'start',at:Date.now()+LEAD,grid:[...bots,...people],set:this.setup}
     this.say(m)
     for(const t of [350,1100])setTimeout(()=>{if(this.startAt===m.at)this.say(m)},t)

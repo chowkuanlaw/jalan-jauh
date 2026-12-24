@@ -10,6 +10,7 @@ import {plateTexture,plateBoxes,plateRow} from './number-plates.js'
 import {prepareCalipers,attachCalipers} from './calipers.js'
 import {attachRolling,rollingVertex,rollingFragment} from './rolling.js'
 import {selectRims} from './rim.js'
+import {wheelScreen} from './wheel-screen.js'
 import {attachCabin,glazing} from './glazing.js'
 
 export const lineup = [
@@ -23,15 +24,21 @@ export const RACER=3
 const bodies=[
   {base:1,model:6,make:'Rimau',name:'Halilintar LM',type:'Le Mans prototype V10',tint:1},
   {base:0,model:7,make:'Seladang',name:'Seladang X',type:'Tuned turbo crossover',year:'2024',tint:7},
-  {base:2,model:8,make:'Keris',name:'Keris Rally',type:'Rally hatchback',year:'2009',tint:2}
+  {base:2,model:8,make:'Keris',name:'Keris Rally',type:'Rally hatchback',year:'2009',tint:2},
+  // Grand Prix cars. They share one specification, so the driver decides.
+  ...[['Naga',9,'2023',3],['Helang',10,'2023',1],['Todak',11,'2023',6],['Lebah',12,'2023',2],['Badak',13,'2026',4],['Kilat',14,'2026',0],['Gagak',15,'2026',7]]
+    .map(([name,model,year,tint])=>({base:1,model,make:name,name:name+' GP',type:'Grand Prix car',year,tint,formula:true,power:1000,weight:830,speed:345,grip:1.34}))
 ]
+export const grandPrixCar=bodies.find(b=>b.formula)
+// Second colour and its layout on the bodywork, by model.
+const teams={9:[.70,.88,.13,0],10:[.95,.94,.90,1],11:[.40,.83,.95,3],12:[.05,.055,.065,1],13:[.05,.13,.33,2],14:[.06,.76,.70,0],15:[.95,.78,.52,3]}
 export const garageCars=[...lineup,...bodies.map(b=>({...lineup[b.base],...b}))]
 export const chassisOf=i=>garageCars[i]?.base??i
 export const modelOf=i=>garageCars[i]?.model??i
 // Half the distance between the rear and front wheel centres.
 const tracks={6:[.7445,.8291]}
 export const colours=[
-  ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
+  ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Rimba','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
 ]
 export function paint(p){
@@ -46,6 +53,7 @@ export async function vehicleData(id,lite=false){
   if(!mapped&&new Uint32Array(buf,0,1)[0]!==0x31525453) throw Error('Invalid vehicle data')
   const [offset,radius,frontRadius,rear,front,tail]=new Float32Array(buf,4,6)
   let p=28
+  const scale=id>=9?10900:12000 // the long cars need a coarser unit
   function group(){
     const [n,i]=new Uint32Array(buf,p,2);p+=8
     const v=new Int16Array(buf,p,n*8);p+=n*16
@@ -55,7 +63,7 @@ export async function vehicleData(id,lite=false){
     const pos=new Float32Array(n*3), normal=new Int16Array(n*3), surface=new Uint8Array(n*2)
     for(let k=0;k<n;k++){
       for(let j=0;j<3;j++){
-        pos[k*3+j]=v[k*8+j]/12000
+        pos[k*3+j]=v[k*8+j]/scale
         normal[k*3+j]=v[k*8+j+3]
       }
       surface[k*2]=v[k*8+6];surface[k*2+1]=v[k*8+7]
@@ -68,10 +76,22 @@ export async function vehicleData(id,lite=false){
     g.computeBoundingSphere()
     return g
   }
+  const wheelMesh=[group(),group()]
+  // Open-wheel cars carry their steering wheel and driver as separate pieces.
+  const open=id>=9?{helm:group(),driver:group()}:null
+  if(open){
+    const [x,y,z,front,slim]=new Float32Array(buf.slice(p,p+20))
+    open.pivot=[x,y,z];open.slim=slim;tracks[id]=[offset,front]
+    open.helm.translate(-x,-y,-z)
+    // Where the display sits: just in front of the middle of the wheel.
+    const at=open.helm.attributes.position.array;let face=0
+    for(let k=0;k<at.length;k+=3)if(Math.abs(at[k])<.05&&at[k+1]>-.075&&at[k+1]<.06)face=Math.max(face,at[k+2])
+    open.face=face
+  }
   const variant=id
   const own=garageCars.find(c=>c.model===id)
   const label=own?own.name:localVehicles[id-3]??lineup[id]?.name
-  return prepareCalipers({id:own?own.base:id%3,variant,label,lite,offset,mapped,tracks:tracks[id]??[offset,offset],radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
+  return prepareCalipers({id:own?own.base:id%3,variant,label,lite,offset,mapped,tracks:tracks[id]??[offset,offset],radius,frontRadius,rear,front,tail,body:wheelMesh[0],wheel:wheelMesh[1],...open})
 }
 const vertexShader=/*glsl*/`
 varying vec3 vLocal,vWorld,vNormal,vFace;
@@ -181,6 +201,15 @@ void main(){
     // of separate machined and painted faces. Keep the steel disc bare.
     if(vWheel.x>=0.&&coachFinish.z>.5&&(m==4||(m==17&&vLocal.x>.1)))
       base=mix(base,forgedRim(coachFinish.z),.59);
+  #endif
+  #ifdef FORMULA
+  if(vWheel.x<0.&&m==0)base=coachFinish.x>.5?base:teamPaint(base,vLocal);
+  if(vWheel.x>=0.&&m==6){
+    // A coloured band on the tyre wall.
+    float wall=length(vLocal.yz)/wheelFinish.y;
+    float aa=max(.004,fwidth(wall));
+    base=mix(base,vec3(.86,.70,.08),(smoothstep(.80-aa,.80+aa,wall)-smoothstep(.835-aa,.835+aa,wall))*step(.03,abs(vLocal.x))*.9);
+  }
   #endif
   if(m==0&&coachFinish.x>.5)base=racingPaint(base,vLocal);
   float satin=float(m==0&&coachFinish.y==1.);
@@ -493,12 +522,21 @@ export class Motor extends T.Group{
       this.updateCabin=attachCabin(uniforms,data.id,data.variant)
     }
     if(data.mapped)uniforms.coachMap={value:coachImage(data.variant)}
+    if(data.helm)uniforms.teamLook={value:new T.Vector4(...teams[data.variant])}
     this.updateRolling=attachRolling(this)
     this.material=new T.ShaderMaterial({vertexShader,fragmentShader:lib+fragmentShader,uniforms,
-      side:T.DoubleSide,defines:{...(data.lite?{LITE:1}:{}),...(data.mapped?{COACH_MAP:1}:{})}})
+      side:T.DoubleSide,defines:{...(data.lite?{LITE:1}:{}),...(data.helm?{FORMULA:1}:{}),...(data.mapped?{COACH_MAP:1}:{})}})
     this.shell=new T.Mesh(data.body,this.material)
     this.shell.name=data.label??lineup[data.id].name
     this.add(this.shell)
+    if(data.helm){
+      this.helm=new T.Mesh(data.helm,this.material)
+      this.helm.position.set(...data.pivot)
+      this.helm.rotation.order='XYZ'
+      this.driver=new T.Mesh(data.driver,this.material)
+      this.shell.add(this.helm,this.driver)
+      if(!data.lite)this.screen=wheelScreen(this.helm,data.face)
+    }
     this.rims=[]
     for(const z of [data.rear,data.front]) for(const s of [-1,1]){
       const r=z>0?data.radius:data.frontRadius
@@ -507,7 +545,7 @@ export class Motor extends T.Group{
       obj.userData.radius=r
       obj.userData.rideOffset=0
       obj.userData.hubShift=0
-      obj.scale.set(s,r/data.radius,s*r/data.radius)
+      obj.scale.set(s*(z<0?data.slim??1:1),r/data.radius,s*r/data.radius)
       if(data.lite)obj.rotation.order='YXZ'
       else setupArm(obj)
       this.rims.push(obj)
@@ -527,7 +565,7 @@ export class Motor extends T.Group{
     // Pooled cars may have come straight from a race or a different
     // starting slot. Reset the design in place without touching player
     // paint orders, damage uniforms or the common road materials.
-    const design=t.remote||t.net?t.design:gridDesign(t.grid)
+    const design=t.remote||t.net?t.design:gridDesign(t.formula?0:t.grid)
     if(t.remote&&t.tint!==this.partnerTint){
       this.setPaint(t.tint)
       this.partnerTint=t.tint
@@ -562,6 +600,7 @@ export class Motor extends T.Group{
     this.updateCalipers?.()
     this.updateFlex?.(ride)
     this.updateCabin?.(steer,pitch,roll)
+    if(this.helm)this.helm.rotation.z=-steer*7.5
     this.shell.rotation.set(pitch,0,roll)
     this.shell.position.y=heave
     this.params.brake.value=brake

@@ -5,13 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jalan Jauh, a free Malaysian driving game</title>
-  <meta name="description" content="Drive 24 km from Tasik Kenyir over the Titiwangsa range to a sunset coast, or race laps of Sepang. Six cars, free, in your browser.">
+  <meta name="description" content="Drive 24 km from Tasik Kenyir over the Titiwangsa range to a sunset coast, or race laps of Sepang. 13 cars, free, in your browser.">
   <meta name="theme-color" content="#4a3548">
   <link rel="canonical" href="https://jalan-jauh.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://jalan-jauh.vercel.app/">
   <meta property="og:title" content="Jalan Jauh">
-  <meta property="og:description" content="A free Malaysian driving game. 24 km, six cars, straight from your browser.">
+  <meta property="og:description" content="A free Malaysian driving game. A 24 km road, a Grand Prix circuit and 13 cars, straight from your browser.">
   <meta property="og:image" content="https://jalan-jauh.vercel.app/landing/share.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -31,7 +31,7 @@
     </picture>
     <div class="title">
       <h1 tabindex="-1">Jalan Jauh</h1>
-      <p>A 24 km drive across Malaysia, free in your browser.</p>
+      <p>A 24 km drive across Malaysia and laps of Sepang, free in your browser.</p>
     </div>
     <a class="ride" id="ride" href="#cars" aria-label="Choose another car">
       <b id="ride-name">Halilintar LM</b>
@@ -61,6 +61,13 @@
       <img data-car="2" data-src="/landing/car-2.webp" alt="Strale 82">
       <img data-car="4" data-src="/landing/car-4.webp" alt="Seladang X">
       <img data-car="5" data-src="/landing/car-5.webp" alt="Keris Rally">
+      <img data-car="6" data-src="/landing/car-6.webp" alt="Naga GP">
+      <img data-car="7" data-src="/landing/car-7.webp" alt="Helang GP">
+      <img data-car="8" data-src="/landing/car-8.webp" alt="Todak GP">
+      <img data-car="9" data-src="/landing/car-9.webp" alt="Lebah GP">
+      <img data-car="10" data-src="/landing/car-10.webp" alt="Badak GP">
+      <img data-car="11" data-src="/landing/car-11.webp" alt="Kilat GP">
+      <img data-car="12" data-src="/landing/car-12.webp" alt="Gagak GP">
     </div>
     <div class="deck">
       <div class="pick" role="group" aria-label="Cars">
@@ -70,6 +77,13 @@
         <button type="button" class="numberplate" data-car="2" data-type="Turbocharged V6" data-tint="3" aria-pressed="false">Strale 82</button>
         <button type="button" class="numberplate" data-car="4" data-type="Turbo crossover" data-tint="7" aria-pressed="false">Seladang X</button>
         <button type="button" class="numberplate" data-car="5" data-type="Rally hatchback" data-tint="2" aria-pressed="false">Keris Rally</button>
+        <button type="button" class="numberplate" data-car="6" data-type="Grand Prix car" data-tint="3" aria-pressed="false">Naga GP</button>
+        <button type="button" class="numberplate" data-car="7" data-type="Grand Prix car" data-tint="1" aria-pressed="false">Helang GP</button>
+        <button type="button" class="numberplate" data-car="8" data-type="Grand Prix car" data-tint="6" aria-pressed="false">Todak GP</button>
+        <button type="button" class="numberplate" data-car="9" data-type="Grand Prix car" data-tint="2" aria-pressed="false">Lebah GP</button>
+        <button type="button" class="numberplate" data-car="10" data-type="Grand Prix car" data-tint="4" aria-pressed="false">Badak GP</button>
+        <button type="button" class="numberplate" data-car="11" data-type="Grand Prix car" data-tint="0" aria-pressed="false">Kilat GP</button>
+        <button type="button" class="numberplate" data-car="12" data-type="Grand Prix car" data-tint="7" aria-pressed="false">Gagak GP</button>
       </div>
       <div class="spec" data-car="3" hidden>
         <p>Le Mans-style racer, low and wide.</p>
@@ -95,12 +109,40 @@
         <p>A wide-arched rally hatch. Light, quick to turn, happiest in the rain.</p>
         <dl><div><dt>Power</dt><dd>362 hp</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>278 km/h</dd><meter min="0" max="100" value="54" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>2 of 5</dd><meter min="0" max="100" value="40" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>1,150 kg</dd><meter min="0" max="100" value="44" aria-hidden="true"></meter></div></dl>
       </div>
+      <div class="spec" data-car="6" hidden>
+        <p>Green over a lime spine. Named after the dragon.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="7" hidden>
+        <p>Red with an ivory stripe down the nose. Helang is the eagle.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="8" hidden>
+        <p>Sea blue, sharp at the front like the swordfish it is named after.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="9" hidden>
+        <p>Yellow and carbon black. The bee of the grid.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="10" hidden>
+        <p>White over navy, on the newer 2026 body. Badak is the rhino.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="11" hidden>
+        <p>Titanium and turquoise, on the newer 2026 body. Kilat is lightning.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
+      <div class="spec" data-car="12" hidden>
+        <p>Dark red with sand, on the newer 2026 body. Gagak is the crow.</p>
+        <dl><div><dt>Power</dt><dd>1,000 hp</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Top speed</dt><dd>345 km/h</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Grip</dt><dd>5 of 5</dd><meter min="0" max="100" value="100" aria-hidden="true"></meter></div><div><dt>Weight</dt><dd>830 kg</dd><meter min="0" max="100" value="16" aria-hidden="true"></meter></div></dl>
+      </div>
       <div class="coat">
         <div class="paints" role="group" aria-label="Colour">
           <button type="button" data-paint="0" aria-pressed="false" aria-label="Titanium" title="Titanium" style="--c:#626a76"></button>
           <button type="button" data-paint="1" aria-pressed="false" aria-label="Vermilion" title="Vermilion" style="--c:#ab1e0a"></button>
           <button type="button" data-paint="2" aria-pressed="false" aria-label="Giallo" title="Giallo" style="--c:#f2a218"></button>
-          <button type="button" data-paint="3" aria-pressed="false" aria-label="Alpine" title="Alpine" style="--c:#0e5148"></button>
+          <button type="button" data-paint="3" aria-pressed="false" aria-label="Rimba" title="Rimba" style="--c:#0e5148"></button>
           <button type="button" data-paint="4" aria-pressed="false" aria-label="Porcelain" title="Porcelain" style="--c:#d6d3cc"></button>
           <button type="button" data-paint="5" aria-pressed="false" aria-label="Midnight" title="Midnight" style="--c:#15191f"></button>
           <button type="button" data-paint="6" aria-pressed="false" aria-label="Riviera" title="Riviera" style="--c:#184e8a"></button>
@@ -184,7 +226,7 @@
     <div class="words">
       <p>Drive from Tasik Kenyir, over the Titiwangsa range and down to a sunset coast. We drive on the left, and so does the traffic coming at you. The place names are real. The road is made up. Litar Sepang follows the real layout of the Grand Prix circuit; the buildings and heights around it are our own.</p>
       <p>A computer with a graphics card gives the smoothest drive. Phones work too, held sideways, but older ones may struggle.</p>
-      <p>Built on <a href="https://github.com/Leonxlnx/Strada">Strada</a> by Leonxlnx and contributors, under the MIT licence. Car bodies: <a href="https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6">Concept Car 039</a> by Unity Fan, <a href="https://sketchfab.com/3d-models/geely-coolray-2024-4200138ec0b640b98defde1481bfe165">Geely Coolray</a> by geyges and <a href="https://sketchfab.com/3d-models/2000-proton-satria-neo-s2000-341394f96a824c818a830cbcb44ea6f6">Satria Neo S2000</a> by zairiqzairiqpixarcarsbfdi (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), both modified. Circuit survey: <a href="https://github.com/TUMFTM/racetrack-database">TUM racetrack database</a>, LGPL 3.0. Jalan Jauh is not connected with the circuit or its owners.</p>
+      <p>Built on <a href="https://github.com/Leonxlnx/Strada">Strada</a> by Leonxlnx and contributors, under the MIT licence. Car bodies: <a href="https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6">Concept Car 039</a> by Unity Fan, <a href="https://sketchfab.com/3d-models/geely-coolray-2024-4200138ec0b640b98defde1481bfe165">Geely Coolray</a> by geyges and <a href="https://sketchfab.com/3d-models/2000-proton-satria-neo-s2000-341394f96a824c818a830cbcb44ea6f6">Satria Neo S2000</a> by zairiqzairiqpixarcarsbfdi (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), both modified. Grand Prix car shapes, all CC BY 4.0 and modified, with team colours, logos and sponsors removed: <a href="https://sketchfab.com/3d-models/aston-martin-f1-amr23-2023-f6ba825a43b146a9b669934a4e1fd529">Aston Martin F1 AMR23 2023</a> by Redgrund, <a href="https://sketchfab.com/3d-models/scuderia-ferrari-f1-sf23-2023-ecb0f812bc454331bbe721655b0780ec">Scuderia Ferrari F1 SF23 2023</a> by Redgrund, <a href="https://sketchfab.com/3d-models/alpine-a523-2023-e97c2bb620d8461c92a03d007d63188c">Alpine A523 2023</a> by Redgrund, <a href="https://sketchfab.com/3d-models/mclaren-mcl60-f1-2023-8340e27c325345e4aa92a6a31cc34b1e">McLaren MCL60 F1 2023</a> by Redgrund, <a href="https://sketchfab.com/3d-models/2026-cadillac-mac-26-95bcd37aa7c649779efc33b90b6c023e">2026 Cadillac MAC-26</a> by Dave Love, <a href="https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b">2026 Mercedes W17</a> by Dave Love, <a href="https://sketchfab.com/3d-models/2026-redbull-rb22-0a3d24a58e0549d591a5a48c22eec383">2026 Redbull RB22</a> by Dave Love. Circuit survey: <a href="https://github.com/TUMFTM/racetrack-database">TUM racetrack database</a>, LGPL 3.0. Jalan Jauh is not connected with the circuit, with Formula 1 or with any team or car maker.</p>
       <p><a href="https://github.com/chowkuanlaw/jalan-jauh">Source on GitHub</a></p>
     </div>
   </section>

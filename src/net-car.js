@@ -39,7 +39,8 @@ export class NetCar{
     this.garage=g
     this.id=this.carId=chassisOf(g)
     this.variant=modelOf(g)
-    this.car=lineup[this.id]
+    this.formula=!!garageCars[g].formula
+    this.car=this.formula?garageCars[g]:lineup[this.id]
     this.tint=row.p
     this.design=designFor(row.d)
     this.railPaint=paint(this.tint).toArray()

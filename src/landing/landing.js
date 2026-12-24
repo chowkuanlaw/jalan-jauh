@@ -58,7 +58,9 @@ function render(){
   $('quick').href='/play?room=quick&car='+car+track
   $('create').href='/play?room=new&car='+car+track
   press('[data-place]','place',circuit?SEPANG:'0')
-  press('.numberplate','car',car);press('[data-stage]','stage',stage);press('[data-mode]','mode',mode)
+  press('.numberplate','car',car)
+  if(!$('cars').hidden)document.querySelector('.numberplate[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})
+  press('[data-stage]','stage',stage);press('[data-mode]','mode',mode)
   for(const spec of all('.spec'))spec.hidden=spec.dataset.car!==car
   for(const img of all('.stand img'))img.classList.toggle('on',img.dataset.car===car)
   const {tint,design}=look()

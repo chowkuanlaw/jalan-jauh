@@ -1,7 +1,7 @@
 import {climate} from './climate.js'
 import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {lineup,paint} from './motor.js'
+import {garageCars,lineup,modelOf,paint} from './motor.js'
 import {NetCar} from './net-car.js'
 import {onCircuit} from './venue.js'
 import {circuitPlan,circuitSteer} from './circuit-plan.js'
@@ -41,14 +41,15 @@ function weather(s,t){
 // Use the same engine, tyres, gearbox, brakes, active aero and suspension
 // as Drive. The speed alias exposes the ordinary traffic collision API.
 class Opponent {
-  constructor(s,i,level,slot=i){
+  constructor(s,i,level,slot=i,garage=null){
     const driver=this.driver=drivers[i]
-    const entry=raceGrid[i]
+    const entry=garage==null?raceGrid[i]:{...raceGrid[i],carId:garageCars[garage].base,tint:garageCars[garage].tint}
     this.name=entry.name
     this.grid=slot+1
     this.variant=this.id=this.carId=entry.carId
+    if(garage!=null){this.formula=true;this.garage=garage;this.variant=modelOf(garage)}
     this.tint=entry.tint
-    this.car=lineup[this.id]
+    this.car=garage==null?lineup[this.id]:garageCars[garage]
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
     this.l=this.targetLane=this.lane=this.side*GRID_L
@@ -86,16 +87,18 @@ function entry(name,grid,carId,tint,d,car){
   return {name,grid,carId,tint,d,car,player:!car,place:grid,finishTime:null}
 }
 
+// In a Grand Prix car on the circuit the others drive them too.
+export const grandPrixRivals=garage=>garageCars.map((c,i)=>c.formula&&i!==garage?i:-1).filter(i=>i>=0).slice(0,raceGrid.length)
 export function resetRace(s){
   const level=s.difficulty===1?1:0
   if(s.roomGrid){roomRace(s,level);return}
-  const order=[]
+  const order=[],rivals=onCircuit&&s.formula?grandPrixRivals(s.garage):null
   s.traffic=[]
   s.l=GRID_L
   for(let i=0;i<raceGrid.length;i++){
-    const t=new Opponent(s,i,level)
+    const t=new Opponent(s,i,level,i,rivals?.[i]??null)
     s.traffic.push(t)
-    order.push(entry(t.name,t.grid,t.id,t.tint,t.d,t))
+    order.push({...entry(t.name,t.grid,t.id,t.tint,t.d,t),garage:t.garage})
   }
   const player=entry('You',6,s.carId,null,s.d,null)
   order.push(player)
@@ -116,7 +119,7 @@ function roomRace(s,level){
       order.push(player=entry('You',slot+1,s.carId,null,s.d,null))
       continue
     }
-    const t=row.drive?Object.assign(new Opponent(s,slot%drivers.length,level,slot),{name:row.n,owner:row.id}):new NetCar(row,slot)
+    const t=row.drive?Object.assign(new Opponent(s,slot%drivers.length,level,slot,garageCars[row.g]?.formula?row.g:null),{name:row.n,owner:row.id}):new NetCar(row,slot)
     s.traffic.push(t)
     order.push({...entry(t.name,t.grid,t.id,t.tint,t.d,t),garage:row.g})
   }

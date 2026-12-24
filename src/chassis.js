@@ -1,4 +1,4 @@
-import {lineup} from './motor.js'
+import {grandPrixCar,lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {CROWN,bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
@@ -22,8 +22,14 @@ export const setup=[
     corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
 ]
 
+// The Grand Prix cars: long, light, and pressed to the road by the air.
+export const grandPrix={wb:3.4,radius:.36,front:.455,height:.30,inertia:1.9,drive:0,
+  nose:2.86,tail:2.4,redline:12000,gears:[98,138,178,218,258,296,330,362],
+  corner:16.5,aero:.00031,delivery:.045,spring:1.5,brakes:.60,lock:.37,boost:.98}
+export const tune=s=>s.formula?grandPrix:setup[s.carId]
+export const specOf=s=>s.formula?grandPrixCar:lineup[s.carId]
 export function setRatio(s,snap){
-  const cfg=setup[s.carId]
+  const cfg=tune(s)
   const gears=cfg.gears
   const speed=s.kmh
   let next=s.vel<-.08||s.reverseHold>.39?-1:clamp(s.gear,1,gears.length)
@@ -163,7 +169,7 @@ export function resetChassis(s){
 // Relative yaw rotates the body from the centreline tangent. Turning on a
 // banked curve changes this tangent even with both wheels pointed straight.
 export function stepChassis(s,input,dt){
-  const cfg=setup[s.carId],car=lineup[s.carId]
+  const cfg=tune(s),car=specOf(s)
   const auto=s.autopilot,tour=s.assist==='tour'
   const pilot=auto||tour
   const hand=s.wrecked?0:clamp(+input.hand||0,0,1)
@@ -235,7 +241,7 @@ export function stepChassis(s,input,dt){
   // A tyre sliding broadside with almost no forward motion uses its
   // friction to arrest lateral slip even with the brakes fully applied.
   const rolling=abs(v)>.31?min(1,speed/(.64*abs(v))):1
-  const brakeDemand=brake*16.42*rolling
+  const brakeDemand=brake*(s.formula?16.42+.0062*speed*speed:16.42)*rolling
   const fBias=mix(cfg.brakes,weightF,.536)
   const stopF=brakeDemand*fBias*(1-ride.frontFade)
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
@@ -356,7 +362,7 @@ function spring(s,position,velocity,target,stiffness,halfDamping,rate,dt,lo,hi){
 }
 
 export function suspension(s,dt){
-  const cfg=setup[s.carId]
+  const cfg=tune(s)
   const ride=s.ride,rate=cfg.spring
   const wingG=ride.wingDownN/(s.car.weight*GRAVITY)
   const pitch=clamp(s.ax*(cfg.height*.00621)+ride.pitch+.015*wingG,-.048,.033)

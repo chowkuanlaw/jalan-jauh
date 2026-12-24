@@ -1,5 +1,6 @@
 import {lineup,garageCars,colours} from './motor.js'
-import {raceGrid} from './race.js'
+import {onCircuit} from './venue.js'
+import {raceGrid,grandPrixRivals} from './race.js'
 import {timeStr} from './route.js'
 import {lengthLabel} from './hud.js'
 
@@ -7,7 +8,8 @@ import {lengthLabel} from './hud.js'
 // The field freezes the instant you cross. No invented times for cars behind.
 export function raceTable(s,p){
   const grid=!s.competing
-  const rows=grid?[...raceGrid,{name:'You',player:true,carId:s.carId}]:s.race.order
+  const rivals=grid&&onCircuit&&garageCars[s.garage]?.formula?grandPrixRivals(s.garage):null
+  const rows=grid?[...raceGrid.map((r,i)=>rivals?{...r,garage:rivals[i],tint:garageCars[rivals[i]].tint}:r),{name:'You',player:true,carId:s.carId}]:s.race.order
   const first=rows[0]
   const gap=r=>{
     if(grid)return ''

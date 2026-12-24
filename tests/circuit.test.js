@@ -57,3 +57,18 @@ test('a time trial can be saved as a ghost, wide of the road too',()=>{
   const g=new GhostLine(rec.bytes(0).slice())
   assert.ok(g.duration>300);assert.ok(Math.abs(Math.abs(g.sample(100.02).l)-20)<20.1)
 })
+test('a Grand Prix car meets five others, and laps much faster',()=>{
+  const s=new Drive();s.weather=3;s.laps=1;s.select(1,9);s.reset(0,'race')
+  assert.ok(s.traffic.every(t=>t.formula&&t.garage!==9&&t.variant>=9))
+  assert.equal(new Set(s.traffic.map(t=>t.garage)).size,5)
+  Object.defineProperty(s,'speed',{get(){return this.vel}})
+  Object.assign(s,{driver:{grip:7.2,brake:5.4,phase:2},commit:0,passSide:1,side:1})
+  let next=0,top=0
+  while(!s.finished&&s.time<300){
+    if(s.time>=next){circuitPlan(s,s);next=s.time+.08}
+    const need=s.targetSpeed-s.vel
+    s.tick({turn:circuitSteer(s),throttle:Math.max(.02,Math.min(1,.2+need*.36)),brake:Math.max(0,Math.min(.9,-need*.17)),hand:0})
+    top=Math.max(top,s.kmh)
+  }
+  assert.ok(s.finished&&s.runTime>105&&s.runTime<140,s.runTime);assert.ok(top>290)
+})

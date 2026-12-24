@@ -414,19 +414,19 @@ test('The three garage orders persist independently, with both directions and pe
     uniqueIds()
   }
   const b=new Strada()
-  assert.deepEqual(b.prefs.designs,[[1,2,1],[2,2,1],[3,2,1],[0,0,0],[0,0,0],[0,0,0]])
+  assert.deepEqual(b.prefs.designs,[[1,2,1],[2,2,1],[3,2,1],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]])
   await m.act('car-1')
   await m.act('workshop')
   await m.act('factory')
   assert.deepEqual(a.game.car.order,[0,0,0])
   assert.equal(a.game.car.tint,lineup[1].tint)
-  assert.deepEqual(new Strada().prefs.designs,[[1,2,1],[0,0,0],[3,2,1],[0,0,0],[0,0,0],[0,0,0]])
+  assert.deepEqual(new Strada().prefs.designs,[[1,2,1],[0,0,0],[3,2,1],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]])
 })
 test('Paint, trim and wheel preferences reject malformed storage fields',()=>{
   saved.set('jalan-jauh-1',JSON.stringify({paints:['map',null,7],designs:[[2,1,-1],{},['2',100,2]]}))
   const p=new Strada().prefs
-  assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7,1,7,2])
-  assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2],[0,0,0],[0,0,0],[0,0,0]])
+  assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7,1,7,2,3,1,6,2,4,0,7])
+  assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]])
 })
 
 test('The photo camera keeps its aperture and subject while cycling views',()=>{

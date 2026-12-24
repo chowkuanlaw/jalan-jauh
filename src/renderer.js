@@ -420,7 +420,7 @@ export class Renderer {
       let car=cars.get(t)
       const partner=t.remote?this.partner(t):null
       // A stand-in body gives way once the right one has arrived.
-      if(t.net&&car&&car.data.variant!==t.variant&&this.trafficData[t.variant]){
+      if((t.net||t.formula)&&car&&car.data.variant!==t.variant&&this.trafficData[t.variant]){
         this.standby[car.data.variant].push(car)
         car.removeFromParent();cars.delete(t)
         car=null
@@ -471,13 +471,24 @@ export class Renderer {
     if(cutaway)orbit=cutaway
     const seated=orbit?.seat?orbit:null
     const driving=!!seated||this.camIndex===4&&!orbit&&!this.look.rear
-    cam.near=driving?.077:.222
+    // A Grand Prix car has no cabin of its own: the driver looks out of the
+    // same model that is seen from outside, over its real cockpit rim.
+    const open=driving&&this.car.helm
+    cam.near=open?.05:driving?.077:.222
     const g=grade(d)
     const a=heading(d)
     const speed=smooth(2,70,Math.abs(vel))
     const relAspect=clamp(1.57/aspect,1,2.4)
     if(cam.view?.enabled)cam.clearViewOffset()
-    if(orbit&&!seated){
+    if(open){
+      const [,py,pz]=this.car.data.pivot
+      const side=seated?seated.azimuth*.8:glance?-this.look.angle:0,down=seated?seated.pitch-.1:.055
+      this.headTurn??=new T.Quaternion();this.headAngles??=new T.Euler(0,0,0,'YXZ')
+      cam.position.set((seated?.seat===2?-.12:0),py+.17+(s.heave||0),pz+.50)
+      cam.position.applyMatrix4(this.car.matrixWorld)
+      cam.quaternion.copy(this.car.quaternion).multiply(this.headTurn.setFromEuler(this.headAngles.set(-down-(s.pitch||0)*.4,side,(s.camRoll||0)*.5)))
+      cam.fov=(seated?.fov??66)+(relAspect-1)*8+speed*5
+    }else if(orbit&&!seated){
       orbitCamera(cam,s,this.car.position,orbit)
     }else if(glance&&!driving){
       this.look.position(cam,s,this.car.position,this.camIndex)
@@ -497,9 +508,11 @@ export class Renderer {
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     this.u.eyePos.value.copy(cam.position)
-    this.car.visible=!driving&&(!!orbit||glance||this.camIndex<3)
-    this.cockpit.root.visible=driving
-    if(driving)this.cockpit.update(s,cam,this.car,seated,glance?this.look.angle:0)
+    this.car.visible=!!open||!driving&&(!!orbit||glance||this.camIndex<3)
+    if(this.car.driver)this.car.driver.visible=!open
+    if(open)this.car.screen?.draw(s,this.cockpit.imperial)
+    this.cockpit.root.visible=driving&&!open
+    if(driving&&!open)this.cockpit.update(s,cam,this.car,seated,glance?this.look.angle:0)
   }
   shadow(plan){
     const u=this.u,c=this.shadowCamera

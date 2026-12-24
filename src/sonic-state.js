@@ -1,5 +1,5 @@
 import {binary} from './asset.js'
-import {setup} from './chassis.js'
+import {tune,setup} from './chassis.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {Roadside} from './sonic-sites.js'
 import {altitude,bank,blend,bridges,clamp,forests,mix,noise,smooth,terrainHeight,towns,tunnelShade} from './route.js'
@@ -142,8 +142,8 @@ export class SonicState{
     const speed=clamp(vel/65,0,1.44)
     const back=s.gear<0
     const fraction=s.shiftLength>0?s.shift/s.shiftLength:0
-    const cfg=setup[s.carId]
-    p[0]=clamp(s.rpm,600,cfg.redline+200)
+    const cfg=tune(s)
+    p[0]=s.formula?clamp(s.rpm*.9,600,10900):clamp(s.rpm,600,cfg.redline+200)
     p[1]=back?(s.reverseHold>.39?s.brake:0):s.throttle
     p[2]=s.driveLoad
     p[3]=speed
@@ -281,7 +281,7 @@ export class SonicState{
       const doppler=(343+listener)/(343+source)
       const rush=clamp(hypot(vz-forward,vx-s.lat)/85,0,1.56)
       const pan=clamp(sideways/(hypot(sideways,ahead*.32)+.826),-.86,.86)
-      const id=t.variant??t.id
+      const id=t.formula?t.id:t.variant??t.id
       const local=id>2
       const gas=clamp(t.driveLoad??t.throttle??.16,0,1)
       let rpm=t.rpm
@@ -300,7 +300,7 @@ export class SonicState{
       const falloff=(1-smooth(53,91,dist))/(1+(dist/6.56)**1.62)
       const tail=clamp(dz*inv*facing,-1,1)
       p[k]=(.288+.227*p[110]+.116*load+.21*rush)*falloff*(1+.133*tail)*(1-.19*cut)
-      p[k+1]=clamp(rpm,620,8900)*cylinders[id]/120*doppler
+      p[k+1]=clamp(t.formula?rpm*.9:rpm,620,t.formula?10900:8900)*cylinders[id]/120*doppler
       p[k+2]=pan
       p[k+3]=.81*rush+.49*min(1.37,abs(t.speed)/65)
       p[q]=id

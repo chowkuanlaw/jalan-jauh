@@ -22,10 +22,12 @@ const cabins=[
   {roof:1.742,lip:.873,glass:-1.69,cowl:1.066,start:-.51,end:2.035,hatch:.983,shoulder:4.87},
   // Garage bodies 7 and 8: the crossover and the rally hatchback.
   {roof:1.52,lip:.82,glass:-1.2,cowl:1.02,start:-.45,end:1.72,hatch:1.1,shoulder:3.4},
-  {roof:1.45,lip:.72,glass:-.8,cowl:.98,start:.05,end:1.55,hatch:1.02,shoulder:3.4}
+  {roof:1.45,lip:.72,glass:-.8,cowl:.98,start:.05,end:1.55,hatch:1.02,shoulder:3.4},
+  // The Grand Prix cars, 9 to 15.
+  {roof:1.02,lip:.38,glass:-.95,cowl:.66,start:-.1,end:.9,hatch:.62,shoulder:3.4}
 ]
-const special={7:[0,3],8:[2,4]}
-const hulls=Array.from({length:9},(_,index)=>{
+const special={7:[0,3],8:[2,4],...Object.fromEntries([9,10,11,12,13,14,15].map(i=>[i,[1,5]]))}
+const hulls=Array.from({length:16},(_,index)=>{
   if(index===6)return null
   const id=special[index]?.[0]??index%3,{nose,tail}=setup[id]
   const cabin=cabins[special[index]?.[1]??index-3]

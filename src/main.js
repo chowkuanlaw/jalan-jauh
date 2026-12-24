@@ -100,7 +100,7 @@ export class Strada {
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
     // The landing page links straight to a car or a stage.
-    const car=/^[0-5]$/.test(params.get('car')??'')?Number(params.get('car')):this.prefs.car
+    const car=garageCars[Number(params.get('car')??NaN)]?Number(params.get('car')):this.prefs.car
     if(car)await this.select(car)
     else{this.prefs.car=0;this.applyDesign()}
     this.applyPrefs()
@@ -202,6 +202,7 @@ export class Strada {
     this.state.reset(distance,mode)
     if(mode==='race'&&!this.room.active)this.launch.arm()
     else this.launch.cancel()
+    if(mode==='race'&&this.state.formula)this.game.lightModels(this.state.traffic.map(t=>t.garage).filter(g=>g!=null))
     this.journey.begin(this.state)
     this.trial.start(this.state)
     this.sectors.result=null
