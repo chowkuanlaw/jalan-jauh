@@ -23,7 +23,9 @@ test('Each shoot is rooted at the midpoint of a Passo branch socket and has a po
       total++
     }
   }
-  assert(total>230)
+  // Bamboo and oil palm have none: their fronds are part of the mesh.
+  assert.deepEqual([wood.sockets[2].length,wood.sockets[4].length],[0,0])
+  assert(total>80)
 })
 test('Leaf shoots stay within their instance buffers and draw as two batches or fewer',()=>{
   let landed=0

@@ -51,7 +51,10 @@ export function crownMesh(source){
     const sides=width-1
     if(count<2||sides<3)throw Error('Missing branch rings')
     const trunk=sides>=10
-    if(!trunk&&(p.getY(start)<1||count<3))continue
+    // Root fans stay out of the simplified mesh. Bamboo culms (1.3) rise
+    // from the soil themselves and carry the whole silhouette.
+    const culm=info.getX(start)>1.2
+    if(!trunk&&!culm&&(p.getY(start)<1||count<3))continue
     if(sides===4){
       // A low secondary fork is only a few pixels wide here. Keep the
       // wood connecting it to the trunk as a taper, using the widest

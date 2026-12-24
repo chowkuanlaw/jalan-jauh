@@ -94,7 +94,7 @@ function upload(attribute,count){
   attribute.addUpdateRange(0,count*attribute.itemSize)
   attribute.needsUpdate=true
 }
-const names=['Oak','Maple','Birch','Fir','Cypress','Rock A','Rock B','Rock C','Rock D','Scree A','Scree B','Fern','Grass','Wildflower','Shrub','Spurge','Leaf litter','Tree line']
+const names=['Meranti','Ketapang','Buluh','Rimba','Sawit','Rock A','Rock B','Rock C','Rock D','Scree A','Scree B','Fern','Grass','Wildflower','Shrub','Spurge','Leaf litter','Tree line']
 export class Nature {
   constructor(geos,u,landscape=new Landscape(),relief=null,strata=null,bankBeds=null){
     this.root=new T.Group()

@@ -188,7 +188,11 @@ const vertex=/*glsl*/`
     #ifdef RIVA_TREE
       vec2 dir=normalize(cameraPosition.xz-anchor.xz+vec2(.0001));
       vec2 across=vec2(dir.y,-dir.x);
-      vec2 move=across*(position.x*m[0].x);
+      // The coast survey stores the proportions of the original species.
+      // Widen or narrow each card to those of the Malaysian ones.
+      float kind=floor(cell/4.);
+      float girth=kind<.5?.59:kind<1.5?.9:kind<2.5?1.37:kind<3.5?.95:3.36;
+      vec2 move=across*(position.x*m[0].x*girth);
       p=vec3(move.x,position.y*m[1].y,move.y);
       N=vec3(dir.x,.02,dir.y);
       coord=(vec2(mod(cell,4.),4.-floor(cell/4.))+.0065+.987*uv)*vec2(.25,.2);

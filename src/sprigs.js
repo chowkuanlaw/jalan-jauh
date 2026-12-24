@@ -105,7 +105,9 @@ export async function loadSprigs(u,habitat){
     root.add(mesh)
     return mesh
   })
-  const sockets=habitat?.slice(0,5).map(shootsOn)
+  // Bamboo and oil palm carry their whole foliage in the mesh. Only the
+  // broad-leaved trees grow separate shoots.
+  const sockets=habitat?.slice(0,5).map((g,id)=>id===2||id===4?[]:shootsOn(g,id))
   const groups=[[],[]],origin=new V(),point=new V(),assembly=new Matrix()
   const pool=[],hosts=[]
   let last=-Infinity,density=1,omni=false
@@ -122,7 +124,7 @@ export async function loadSprigs(u,habitat){
       // Every high detail tree has a corresponding middle-distance instance.
       // Reading that list keeps the branchlets in place through LOD changes.
       const m=nature.sets[18+id],transforms=m.instanceMatrix.array
-      const color=m.instanceColor.array,list=groups[id<3?0:1]
+      const color=m.instanceColor.array,list=groups[0]
       for(let j=0;j<m.total;j++){
         const at=j*16
         if(Math.hypot(transforms[at+12]-origin.x,transforms[at+14]-origin.z)>reach+9)continue

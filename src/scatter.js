@@ -10,7 +10,8 @@ import {beds} from './bedding.js'
 import {footholds} from './argine-sites.js'
 export {cuts}
 export const STRIDE=20
-const crown=[[17.37,19.37],[18.54,19.09],[16.42,22.58],[11.125,22.224],[3.957,16.827]]
+// Width and height in metres of the photographed cards (tools/hutan).
+export const crown=[[14.8,26.4],[16.2,19.3],[16.6,16.1],[13.8,28.9],[11.3,11.8]]
 const firstTrees=[
   [-4.6,7.32,2,16.4,2.52],[1.68,-7.12,2,18.733,1.947],[6.68,6.68,0,17.3,1.31],
   [17.12,6.47,2,15.79,.813],[22.62,10.45,3,18.729,1.55],[30.7,-8.51,2,12.58,1.932],

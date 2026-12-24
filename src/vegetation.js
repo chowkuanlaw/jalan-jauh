@@ -116,10 +116,13 @@ void main(){
     vec2 grid=vec2(mod(tile,4.),4.-floor(tile*.25));
     // Measured living extents for all four directions of each species.
     // Clip transparent sky around the leaders before rasterisation.
-    float broad=uv.y<.01?.268:uv.y<.17?.305:uv.y<.49?1.:uv.y<.78?.973:.741;
-    float fir=uv.y<.01?.344:uv.y<.17?1.:uv.y<.49?.953:uv.y<.78?.771:.335;
-    float column=uv.y<.01?.315:uv.y<.17?.724:uv.y<.49?.667:uv.y<.78?.591:.452;
-    float breadth=tile>=16.?column:tile>=12.?fir:broad;
+    // Knots at 0, .15, .46, .74 and 1, printed by tools/hutan/atlas.py.
+    float meranti=uv.y<.17?.25:uv.y<.78?.92:.745;
+    float ketapang=uv.y<.01?.14:uv.y<.17?.8:uv.y<.78?.91:.775;
+    float buluh=uv.y<.01?.19:uv.y<.17?.59:uv.y<.78?.91:.72;
+    float rimba=uv.y<.01?.215:uv.y<.17?.82:uv.y<.78?.93:.755;
+    float sawit=uv.y<.01?.105:uv.y<.17?.84:.95;
+    float breadth=tile>=16.?sawit:tile>=12.?rimba:tile>=8.?buluh:tile>=4.?ketapang:meranti;
     // At very small scales the mip hierarchy retains a wider fringe.
     breadth=mix(breadth,1.,smoothstep(185.,517.,length(cameraPosition.xz-q.xz)));
     p.x*=breadth;
@@ -256,7 +259,8 @@ void main(){
     // close the cylinder seam. Birch carries horizontal papery scars.
     vec2 wood=coord+vec2(.317,2.251)*vMode.z;
     vec4 tex=texture2D(bark,wood);
-    bool birch=vMode.x>.5;
+    bool birch=vMode.x>.5&&vMode.x<1.2;
+    bool culm=vMode.x>1.2;
     vec4 fine=tex;
     if(passId<.5){
       vec2 pore=birch?wood.yx*vec2(6.32,2.):wood*vec2(4.,4.18);
@@ -267,6 +271,7 @@ void main(){
     vec3 tangent=safeNorm(vec3(n.z,0.,-n.x));
     vec2 grooves=birch?(tex.rg-.5)*.49+(fine.gr-.5)*.687:
                       (tex.rg-.5)*1.287+(fine.rg-.5)*.612;
+    if(culm)grooves*=.12;
     n=normalize(n+tangent*grooves.x+cross(n,tangent)*grooves.y);
     float root=sat(1.67*(1.-vMode.y));
     float relief=1.+.791*(tex.b-.48)+.684*(fine.b-.48);
@@ -276,7 +281,16 @@ void main(){
       c=mix(vec3(.169,.146,.136),vec3(.702,.681,.637),paper);
       relief=mix(relief,1.,.41);
     }
-    float lichen=smoothstep(.596,.821,.64*fine.a+.36*tex.b+.207*root);
+    if(culm){
+      // Green bamboo. Each joint has a pale sheath scar over a dark ring;
+      // both fade out before they become thinner than a pixel.
+      float joint=fract(coord.y*2.35+vMode.z*3.1)-.5;
+      float thin=1.-smoothstep(.02,.16,fwidth(coord.y*2.35));
+      c=mix(vec3(.196,.262,.071),vec3(.447,.451,.148),sat(.7*tex.a+1.9*(vMode.z-.98)));
+      c*=1.+thin*(.42*(1.-smoothstep(.0,.05,abs(joint-.045)))-.5*(1.-smoothstep(.0,.03,abs(joint))));
+      relief=mix(relief,1.,.86);
+    }
+    float lichen=culm?0.:smoothstep(.596,.821,.64*fine.a+.36*tex.b+.207*root);
     c=mix(c,vec3(.347,.368,.236),lichen*.641);
     if(passId<.5){
       vec4 foot=groundContact(P);
