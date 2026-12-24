@@ -1,13 +1,13 @@
 """Builds the paint atlas for the rally hatchback from the model's own images.
-python3 satria-skin.py <folder with sat_0..sat_5.png> <uv.bin> <out.webp>
+python3 satria-skin.py <folder with sat_0..sat_5.png> <uv.bin> <out.webp> [<uv-cabin.bin> <cabin.webp>]
 Every sponsor mark, maker's badge, name, number and registration is removed.
 Alpha 255 marks body paint, whose colour comes from the game. Alpha 128 is trim.
 """
 import sys,cv2,numpy as np
-src,uv,out=sys.argv[1:4]
+src,uv,out=sys.argv[1:4];cabin=sys.argv[4:6]
 img=[cv2.imread(f'{src}/sat_{i}.png') for i in range(6)]
 tri=np.fromfile(uv,np.float32).reshape(-1,7)
-def cover(mat,n):
+def cover(mat,n,tri=tri):
     m=np.zeros((n,n),np.uint8)
     for t in tri[tri[:,0]==mat]:
         p=t[1:].reshape(3,2);p=p-np.floor(p.min(0))
@@ -63,6 +63,32 @@ def tile(im,s):
 W=np.zeros((1536,2048,4),np.uint8);W[...,3]=128
 W[:,:1536]=cv2.resize(rgba,(1536,1536),interpolation=cv2.INTER_AREA)
 W[0:512,1536:]=tile(win,512);W[512:1024,1536:]=tile(img[2],512);W[1024:,1536:]=tile(img[4],512)
+if cabin:
+    # What the driver sees. The same clean panels, plus the seats, cage and dash.
+    tc=np.fromfile(cabin[0],np.float32).reshape(-1,7);C=W.copy();on2=cover(0,n,tc)
+    room=img[0].copy()
+    # Maker's names on the wheel.
+    for x0,y0,x1,y1 in [(1150,72,1194,92),(1156,94,1182,110)]:
+        q=slice(int(y0*S),int(y1*S)),slice(int(x0*S),int(x1*S));room[q]=(18,20,17)
+        yellow[q]=0
+    room=np.dstack([room,np.full((n,n),128,np.uint8)])
+    extra=(on2>0)&(cover(0,n)==0)&(yellow==0)
+    # Yellow inside faces take the car's own colour as well.
+    lit=np.clip(body.max(2).astype(np.float32)/200*225,0,255).astype(np.uint8)
+    both=(on2>0)&(cover(0,n)==0)&(yellow>0);room[both]=np.dstack([lit,lit,lit,np.full((n,n),255,np.uint8)])[both]
+    big=rgba.copy();take=extra|both;big[take]=room[take]
+    known=((on2>0)|(on>0)).astype(np.uint8);cur=big.astype(np.float32)
+    for _ in range(10):
+        k=np.ones((3,3),np.float32);b=cv2.filter2D(known.astype(np.float32),-1,k,borderType=cv2.BORDER_REPLICATE);grow=(known==0)&(b>0)
+        for c in range(4):
+            v=cv2.filter2D(cur[...,c]*known,-1,k,borderType=cv2.BORDER_REPLICATE);cur[...,c][grow]=(v/np.maximum(b,1))[grow]
+        known[grow]=1
+    big=np.clip(cur,0,255).astype(np.uint8);big[cv2.dilate(on2,np.ones((21,21),np.uint8))==0]=(20,20,20,128)
+    C[:,:1536]=cv2.resize(big,(1536,1536),interpolation=cv2.INTER_AREA)
+    for m,(x,y,s) in {1:(1536,0,512),2:(1536,512,512)}.items():
+        t=C[y:y+s,x:x+s];t[cv2.dilate(cover(m,s,tc),np.ones((9,9),np.uint8))==0]=(20,20,20,128)
+    C[1024:,1536:]=(20,20,20,128)
+    cv2.imwrite(cabin[1],C,[cv2.IMWRITE_WEBP_QUALITY,88]);cv2.imwrite('/tmp/cabin.png',C[...,:3])
 # Nothing hidden inside the car is kept: engine, seats, dampers and their labels.
 seen=np.zeros((1536,2048),np.uint8)
 for m,(x,y,s) in {0:(0,0,1536),1:(1536,0,512),2:(1536,512,512),6:(1536,1024,512)}.items():

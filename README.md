@@ -8,6 +8,8 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 
 Your car stands on the landing page in live 3D: it drives in, you can drag it round and pinch or scroll to zoom, and it pulls away when you press Play. The car page shows all six the same way, with paint colours and stripes that carry over into the game. Devices without WebGL 2, or with data saving on, get photos instead.
 
+The Seladang X and the Keris Rally have the real interiors of their source models in cockpit view, converted to right-hand drive by `tools/garage/cabin.mjs`, with live screens, mirrors and wipers.
+
 ## What is different here
 
 - Traffic, start position, overtaking and road signs follow **left-hand driving**

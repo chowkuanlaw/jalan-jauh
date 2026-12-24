@@ -8,6 +8,7 @@ import {makeInstruments,mechanicalReadings,paddleTravel,auxiliarySweep,consoleTr
 import {makeGrip} from './cockpit-hands.js'
 import {rightHandDrive,driverX} from './right-hand.js'
 import {makeHide} from './cockpit-grain.js'
+import {makeRealCabins} from './real-cabin.js'
 import {createGlassState,weatherVertex,weatherPane} from './cockpit-weather.js'
 
 const vert=common+weatherVertex+/*glsl*/`
@@ -961,6 +962,7 @@ export function unpackCockpits(buffer){
 // Labels are rectangular cards with transparent spaces around the ink.
 // Exclude those surfaces entirely so depth can never cut through a dial.
 export function cabinDepthGeometry(geometry){
+  if(!geometry.attributes.finish)return geometry
   const indices=geometry.index.array,finish=geometry.attributes.finish.array
   const opaque=new indices.constructor(indices.length)
   let count=0
@@ -1048,13 +1050,28 @@ export async function loadCockpit(u){
     return mesh
   })
   windows.renderOrder=12
+  // Cars that bring their own interior. Their wipers are a mesh of their own.
+  const real=makeRealCabins(units,models[0].cabin)
+  const wipers=new T.Mesh(new T.BufferGeometry(),real.blade)
+  wipers.layers.set(2);wipers.frustumCulled=false;wipers.visible=false;wipers.renderOrder=-13
+  root.add(wipers)
   const look=new T.Euler(0,0,0,'YXZ')
   const spin=new T.Quaternion(),m=new T.Matrix4(),eye=new T.Vector3(),backward=new T.Euler(-.066,Math.PI,0,'YXZ')
   let active=-1,rearAt=-Infinity,rearD=-Infinity
   function update(s,cam,car,photo=null,glance=0){
     const index=car.data.id
-    if(active!==index){
-      const shape=models[index]
+    const own=real.ready.get(car.data.variant),worn=own?'real '+car.data.variant:index
+    if(active!==worn){
+      const shape=own??models[index]
+      body.material=wheel.material=own?real.trim:trim
+      wipers.visible=!!own
+      if(own){
+        real.wear(own,car.data.variant)
+        wipers.geometry=own.wipers
+        // The gloves close round a rim of their own size.
+        own.gloves=models[own.grip].gloves
+        hands.scale.setScalar(own.radius/[.1715,.166,.1785][own.grip])
+      }else hands.scale.setScalar(1)
       body.geometry=shape.cabin
       wheel.geometry=shape.wheel
       if(shape.gloves)hands.geometry=shape.gloves
@@ -1063,8 +1080,8 @@ export async function loadCockpit(u){
       for(let j=0;j<depth.length;j++)depth[j].geometry=shape.depth[j]
       column.position.set(shape.x,shape.y,shape.z)
       column.rotation.x=shape.phi
-      active=index
-      units.modelID.value=index
+      active=worn
+      units.modelID.value=own?1:index
       rearAt=-Infinity
     }
     units.hideMap.value??=makeHide()
@@ -1076,23 +1093,27 @@ export async function loadCockpit(u){
     paddleTravel(s,units.shiftPull.value)
     const lever=consoleTravel(s,index,units.controls.value)
     const knob=index===2?.599:.558
+    const eyeX=own?own.eyeX:driverX,eyeY=own?own.eyeY:1.105,eyeZ=own?own.eyeZ:.18
     const travel=Math.min(1,(knob-.347)*4)
     api.selector.set(lever.z*travel,knob,-.236+lever.w*travel)
     units.clutch.value=clutchTravel(s,index)
     units.paintRGB.value.copy(car.params.paintRGB.value)
     units.revs.value=clamp(s.rpm/s.maxRPM,0,1.12)
     gauges.update(s,index,!!api.imperial,u.lampsOn?.value??s.lamps)
+    if(own)real.update(s,car.data.variant,!!api.imperial,(u.lampsOn?.value??s.lamps)>.12,gauges.radio.image)
     weather.update(s,car.panelDamage,index)
     root.position.copy(car.shell.position).applyQuaternion(car.quaternion).add(car.position)
     root.quaternion.copy(car.quaternion).multiply(car.shell.quaternion)
     wheel.rotation.z=clamp(-(s.steer||0)*[9.52,7.37,10.8][index],-4.43,4.43)
     for(const z of depth)z.visible=!!(api.depthEnabled&&!photo)
-    hands.visible=!!(!photo&&api.hands&&models[index].gloves)
-    if(hands.visible)grip.pose(index,wheel.rotation.z)
+    hands.visible=!!(!photo&&api.hands&&(own??models[index]).gloves)
+    if(hands.visible)grip.pose(own?own.grip:index,wheel.rotation.z)
     else grip.release()
     units.carInverse.value.setFromMatrix4(m.makeRotationFromQuaternion(root.quaternion)).transpose()
 
     if(photo){
+      // Seat views were framed in the older cars. Keep them at eye level here.
+      if(own)photo={...photo,x:photo.x+Math.sign(photo.x)*(eyeX-driverX),y:photo.y+eyeY-1.105,z:photo.z+eyeZ-.18}
       units.cabinEye.value.set(photo.x,photo.y,photo.z)
       seatCamera(cam,root,photo)
       u.eyePos.value.copy(cam.position)
@@ -1105,7 +1126,7 @@ export async function loadCockpit(u){
     const acceleration=clamp(s.ax||0,-14,14)
     const pitch=s.pitch||0,roll=s.roll||0
     const shake=clamp(s.shake||0,-.045,.045)
-    eye.set(driverX-lateral*.00054,1.105-(s.heave||0)*.24+shake*.45,.18+acceleration*.00094)
+    eye.set(eyeX-lateral*.00054,eyeY-(s.heave||0)*.24+shake*.45,eyeZ+acceleration*.00094)
     units.cabinEye.value.copy(eye)
     cam.position.copy(eye).applyQuaternion(root.quaternion).add(root.position)
     // A side glance turns the head within the cabin. The rear-view
@@ -1141,7 +1162,7 @@ export async function loadCockpit(u){
   }
   const sunMap=new CabinLight(units,cockpitShaders.light,body,column,wheel,hands)
   const moveEye=camera=>units.cabinEye.value.copy(camera.position).sub(root.position).applyMatrix3(units.carInverse.value)
-  const api={root,depth,depthEnabled:false,pivot:column.position,selector:new T.Vector3(),moveEye,sunMap,update,reflect,imperial:false,hands:false,repair:weather.repair,impact:weather.impact}
+  const api={root,depth,fit:real.load,depthEnabled:false,pivot:column.position,selector:new T.Vector3(),moveEye,sunMap,update,reflect,imperial:false,hands:false,repair:weather.repair,impact:weather.impact}
   return api
 }
 

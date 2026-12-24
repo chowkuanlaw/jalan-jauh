@@ -214,7 +214,8 @@ export class Renderer {
   }
   model(id){
     if(this.data[id])return Promise.resolve(this.data[id])
-    if(!this.models.has(id))this.models.set(id,Promise.all([vehicleData(modelOf(id)),this.lightModel(modelOf(id))])
+    if(!this.models.has(id))this.models.set(id,Promise.all([vehicleData(modelOf(id)),this.lightModel(modelOf(id)),
+      Promise.resolve(this.cockpit?.fit?.(modelOf(id))).catch(error=>console.warn('Using a standard cockpit.',error))])
       .then(([model])=>{return this.data[id]=model})
       .finally(()=>this.models.delete(id)))
     return this.models.get(id)
