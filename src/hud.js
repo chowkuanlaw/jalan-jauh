@@ -3,7 +3,8 @@ import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
-import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
+import {onCircuit} from './venue.js'
+import {LINE,laps,clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
 export {dial}
@@ -103,6 +104,11 @@ export class HUD{
     partner.hidden=!value
     if(!value)$('duoCount').hidden=true
   }
+  // The last lap, and the best one ever driven here.
+  laps(s){
+    const last=s.sectorTimes.at(-1)
+    return [last&&'Last  '+timeStr(last),this.bestLap&&'Best  '+timeStr(this.bestLap)].filter(Boolean).join('\n')
+  }
   toast(value,seconds=2){
     text($('now'),value)
     $('now').classList.add('in')
@@ -113,16 +119,16 @@ export class HUD{
   }
   update(s,now,fps){
     const section=stageAt(s.d)
-    const dest=Math.min(LENGTH,(section+1)*STAGE)
+    const dest=Math.min(LENGTH,LINE+(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
-      text($('place'),sections[section].name)
+      text($('place'),onCircuit&&s.mode!=='drive'?sections[section].name+' / '+laps:sections[section].name)
       text($('next'),sections[section+1]?.name||finishName)
-      $('timer').hidden=!(s.racing||racing)
+      $('timer').hidden=!(s.racing||racing||onCircuit)
       $('standing').hidden=!racing
-      text($('discipline'),racing?'Road race':'Time trial')
+      text($('discipline'),racing?onCircuit?'Race':'Road race':s.racing?'Time trial':'This lap')
       this.root.classList.toggle('inEvent',!!(racing||s.racing))
       this.nextMap=0
     }
@@ -137,7 +143,7 @@ export class HUD{
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
       text($('remain'),lengthLabel(dest-s.d,this.imperial))
-      $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
+      $('progress').style.transform='scaleX('+clamp((s.d-LINE-section*STAGE)/STAGE,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }
     if(racing){
@@ -147,14 +153,17 @@ export class HUD{
       text($('field'),'/ '+racing.total)
       $('rival').classList.toggle('ahead',first)
       text($('rival'),s.started&&gap!=null?(first?'Lead  ':'Next  ')+lengthLabel(gap,this.imperial):'')
-      text($('penalty'),'')
+      text($('penalty'),onCircuit?this.laps(s):'')
     }else if(s.racing){
       text($('chrono'),timeStr(s.timing))
       const target=s.rival,delta=target?.delta??0
       const lead=delta<-.0049
       $('rival').classList.toggle('ahead',lead)
       text($('rival'),target?target.label+'   '+(s.started?(lead?'−':'+')+Math.abs(delta).toFixed(2):timeStr(target.target)):'')
-      text($('penalty'),s.penalty?'+'+s.penalty+' s':'')
+      text($('penalty'),s.penalty?'+'+s.penalty+' s':onCircuit?this.laps(s):'')
+    }else if(onCircuit){
+      text($('chrono'),timeStr(s.timing-s.lastGate))
+      text($('rival'),'');text($('penalty'),this.laps(s))
     }
     if(this.redline!==s.maxRPM){
       this.redline=s.maxRPM

@@ -1,4 +1,5 @@
-import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'
+import {onCircuit} from './venue.js'
+import {circuitPlan,clamp,roadPoint,heading,LENGTH,LINE,STAGE,CHUNK} from './route.js'
 
 const TAU=Math.PI*2
 const gold='#ffc353'
@@ -24,7 +25,28 @@ function arrow(c){
   c.beginPath();c.moveTo(0,-11.6);c.lineTo(8.3,9.52);c.lineTo(0,5.85);c.closePath()
   c.fillStyle='#b9ccdb';c.fill()
 }
+// On the circuit the map shows the whole lap, with a dot for every car.
+export function drawCircuit(c,s,place,{width=5,dot=5.2}={}){
+  c.lineCap=c.lineJoin='round'
+  const line=()=>{c.beginPath();for(let d=0;d<STAGE;d+=12)c.lineTo(...place(d));c.closePath()}
+  line();c.strokeStyle='#0d1418d0';c.lineWidth=width*1.75;c.stroke()
+  c.strokeStyle='#f3f1ea';c.lineWidth=width;c.stroke()
+  const [ax,ay]=place(LINE,-22),[bx,by]=place(LINE,22)
+  c.lineCap='butt'
+  c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.strokeStyle='#0d1418';c.lineWidth=width*1.3;c.stroke()
+  c.strokeStyle='#ff5a3c';c.lineWidth=width*.7;c.stroke()
+  const spot=(d,l,r,fill)=>{const [x,y]=place(d,l);c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=fill;c.strokeStyle='#0d1418';c.lineWidth=r*.42;c.stroke();c.fill()}
+  for(const t of s.traffic??[])if(t.active&&!t.finished)spot(t.d,t.l,dot*.78,t.wrecked?'#ff643e':t.net?'#71f1ee':'#5fc4ff')
+  if(s.racing&&s.rival&&!s.rival.ended)spot(s.rival.d,s.rival.l,dot*.7,'#a5fbff')
+  spot(s.d,s.l,dot,gold)
+}
+function circuitCompass(canvas){
+  const c=canvas.getContext('2d'),res=canvas.width/200,place=circuitPlan(10,14,180,172)
+  c.setTransform(res,0,0,res,0,0)
+  return s=>{c.clearRect(0,0,200,200);drawCircuit(c,s,place,{width:4.4,dot:5.4})}
+}
 export function compass(canvas,chart){
+  if(onCircuit)return circuitCompass(canvas)
   const c=canvas.getContext('2d')
   const res=canvas.width/200
   c.setTransform(res,0,0,res,0,0)

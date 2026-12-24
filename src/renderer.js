@@ -53,7 +53,7 @@ import {loadStella} from './stella.js'
 import {loadFunivia} from './funivia.js'
 import {loadBridges} from './bridges.js'
 import {loadBasin} from './basin.js'
-import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
+import {CHUNK,CROWN,gapTo,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'
 
 const V=T.Vector3, M=T.Matrix4
 const defaultViews=[
@@ -65,7 +65,7 @@ const defaultViews=[
 ]
 // The low racer needs a bonnet camera above its long canopy.
 const racerBonnet={z:-1.02,y:1.2,tilt:.075,fov:64}
-function target(width,height,depth=false,mips=false,samples=0){
+export function target(width,height,depth=false,mips=false,samples=0){
   return new T.WebGLRenderTarget(width,height,{
     generateMipmaps:mips,
     minFilter:mips?T.LinearMipmapLinearFilter:T.LinearFilter,
@@ -365,7 +365,7 @@ export class Renderer {
   updateCar(s,shutter=false){
     const {d,l,vel}=s
     const a=heading(d)+(s.yaw||0)
-    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))
+    this.car.position.copy(roadPoint(d,l,-CROWN*l*l+.009))
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
     const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
@@ -408,7 +408,7 @@ export class Renderer {
     const cars=this.trafficPool,lights=this.u.cars.value,axes=this.u.axes.value
     const list=s.nearby??[]
     const back=this.look.enabled||this.incident?278:this.camIndex===4?146:26
-    const visible=t=>t.active&&Math.abs(t.d-s.d)<278&&(t.d>s.d-back||orbit)
+    const visible=t=>t.active&&Math.abs(gapTo(t.d,s.d))<(this.trafficReach??278)&&(gapTo(t.d,s.d)>-back||orbit)
     for(const [t,car] of cars)if(!visible(t)||!list.includes(t)){
       if(car.data.lite)this.standby[car.data.variant??t.id].push(car)
       car.removeFromParent()
@@ -440,7 +440,7 @@ export class Renderer {
         cars.set(t,car)
       }
       const a=heading(t.d)+(t.sign<0?Math.PI:0)+t.yaw
-      roadPoint(t.d,t.l,-.00117*t.l*t.l+.009,car.position)
+      roadPoint(t.d,t.l,-CROWN*t.l*t.l+.009,car.position)
       car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')
       if(!car.data.lite){
         car.params.playerPos.value.copy(car.position)

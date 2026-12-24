@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {LENGTH,clamp,stageAt,sections} from './route.js'
+import {onCircuit} from './venue.js'
+import {clamp,stageAt,sections,toGo} from './route.js'
 
 // Live pictures for the crossover's two screens and the rally car's display.
 const face='Bahnschrift,"DIN Alternate","Segoe UI",Arial,sans-serif'
@@ -12,7 +13,7 @@ export function readings(s,imperial){
     speed:Math.round((s.kmh??Math.abs(s.vel||0)*3.6)*unit(imperial)),
     gear:s.gear<0?'R':s.gear?String(s.gear):'N',
     revs:clamp((s.rpm||0)/(s.maxRPM||8000),0,1),
-    left:Math.max(0,LENGTH-(s.d||0))*.001*unit(imperial),
+    left:toGo(s.d||0)*.001*unit(imperial),
     name:imperial?'mph':'km/h',far:imperial?'mi':'km'
   }
 }
@@ -29,7 +30,7 @@ function drawCluster(c,s,imperial,beam){
   }
   say(c,String(r.speed),W/2,184,138,'#f4f8fb');say(c,r.name,W/2,228,32,'#8fa6b8')
   say(c,r.gear,210,186,120,s.gear<0?'#ff9b52':'#7cc8ff');say(c,s.manual?'Manual':'Auto',210,228,30,'#8fa6b8')
-  say(c,r.left.toFixed(1)+' '+r.far,W-200,152,58,'#f4f8fb');say(c,'to the lighthouse',W-200,196,29,'#8fa6b8')
+  say(c,r.left.toFixed(1)+' '+r.far,W-200,152,58,'#f4f8fb');say(c,onCircuit?s.competing||s.racing?'to the flag':'to the line':'to the lighthouse',W-200,196,29,'#8fa6b8')
   if(beam)say(c,'Lights on',W-200,232,25,'#66dc97')
   else if(s.brake>.05)say(c,'Brake',W-200,232,25,'#ff7a5c')
 }

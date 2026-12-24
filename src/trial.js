@@ -1,11 +1,13 @@
-import {LENGTH,clamp,mix} from './route.js'
+import {onCircuit,TRIAL_LAPS} from './venue.js'
+import {LENGTH,LINE,STAGE,clamp,mix} from './route.js'
 import {binary} from './asset.js'
 
 // One personal best across all three cars. A 13 minute drive takes roughly
 // 150 KiB before base64 encoding. Long runs compact in place, keeping a hard
 // cap even when someone leaves their car parked with the timer running.
 const MAGIC=0x31524153,HEADER=16,SIZE=16,CAP=32768,STEP=1/12
-const storageKey='jalan-jauh-ghost-1'
+const storageKey=onCircuit?'jalan-jauh-ghost-sepang':'jalan-jauh-ghost-1'
+const trialLength=onCircuit?LINE+TRIAL_LAPS*STAGE:LENGTH
 function hash(view){
   const u=new Uint8Array(view.buffer,view.byteOffset,view.byteLength)
   let h=0x811c9dc5
@@ -44,7 +46,7 @@ export class Recorder{
     }
     const v=this.view,i=HEADER+this.n*SIZE
     v.setUint32(i,ms,true)
-    const cm=Math.round(clamp(s.d,0,LENGTH)*100)
+    const cm=Math.round(clamp(s.d,0,trialLength)*100)
     v.setUint16(i+4,cm&65535,true)
     v.setUint8(i+6,cm>>>16)
     v.setInt16(i+7,Math.round(s.l*1000),true)
@@ -74,7 +76,7 @@ export class Recorder{
     const v=this.view
     v.setUint32(0,MAGIC,true)
     v.setUint32(4,this.n,true)
-    v.setUint16(12,LENGTH,true)
+    v.setUint16(12,trialLength,true)
     v.setUint8(14,id)
     v.setUint32(8,hash(new DataView(v.buffer,0,HEADER+this.n*SIZE)),true)
     return new Uint8Array(v.buffer,0,HEADER+this.n*SIZE)
@@ -87,7 +89,7 @@ export class GhostLine{
     const v=this.v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
     const n=this.n=v.getUint32(4,true)
     this.id=v.getUint8(14)
-    if(v.getUint32(0,true)!==MAGIC||v.getUint16(12,true)!==LENGTH||n<2||n>CAP||
+    if(v.getUint32(0,true)!==MAGIC||v.getUint16(12,true)!==trialLength||n<2||n>CAP||
        n*SIZE+HEADER!==v.byteLength||this.id>2||hash(v)!==v.getUint32(8,true))throw Error('Incompatible drive')
     // Keep an index of the first frame to set each new distance record.
     // Even an accelerating car at the starting line gets a sub-frame split.
@@ -96,7 +98,7 @@ export class GhostLine{
     let d=0,t=0,farthest=-1
     for(let i=0;i<n;i++){
       const mark=this.distance(i),stamp=this.clock(i)
-      if(mark>LENGTH||Math.abs(this.v.getInt16(HEADER+i*SIZE+7,true))>6400||
+      if(mark>trialLength||Math.abs(this.v.getInt16(HEADER+i*SIZE+7,true))>(onCircuit?32500:6400)||
         (i===0?(mark!==0||stamp!==0):stamp<=t))throw Error('Invalid drive sample')
       if(mark>farthest){
         this.gates[this.count++]=i
@@ -104,7 +106,7 @@ export class GhostLine{
       }
       d=mark;t=stamp
     }
-    if(d!==LENGTH)throw Error('No finish')
+    if(d!==trialLength)throw Error('No finish')
     this.duration=t
   }
   clock(i){return this.v.getUint32(HEADER+i*SIZE,true)*.001}
@@ -114,7 +116,7 @@ export class GhostLine{
   }
   split(d){
     if(d<=0)return 0
-    if(d>=LENGTH)return this.duration
+    if(d>=trialLength)return this.duration
     let low=0,high=this.count-1
     while(high-low>1){
       const k=(low+high)>>>1
@@ -154,7 +156,7 @@ export class GhostLine{
 
 export class Trial{
   async prepare(expected,offline=false){
-    try{
+    if(!onCircuit)try{
       const data=await binary('./models/pace.bin')
       if(data.ok)this.pace=new GhostLine(new Uint8Array(await data.arrayBuffer()))
     }catch{ /* Timing is still available without a rival. */ }

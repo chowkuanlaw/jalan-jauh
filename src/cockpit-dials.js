@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {heading,roadPoint,LENGTH,clamp,mix,smooth,stageAt,sections,finishName,bridges,tunnels} from './route.js'
+import {onCircuit} from './venue.js'
+import {heading,toGo,roadPoint,LENGTH,clamp,mix,smooth,stageAt,sections,finishName,bridges,tunnels} from './route.js'
 import {label} from './instrument-type.js'
 import {extent,routeScale} from './chart-extent.js'
 
@@ -434,7 +435,7 @@ function tripCounter(c,s,imperial){
   c.fillStyle=gradient(c,0,0,0,256,[[0,'#24221e'],[.52,'#12120f'],[1,'#1c1b19']])
   c.fillRect(0,0,512,256)
   const scale=distanceUnit(imperial)*.1
-  for(const [name,y,val] of [['TRIP',81,max(0,s.d-(s.entry??0))],['TO GO',177,max(0,LENGTH-s.d)]]){
+  for(const [name,y,val] of [['TRIP',81,max(0,s.d-(s.entry??0))],['TO GO',177,toGo(s.d)]]){
     label(c,name,34,y-12,27,amber,521,'left','wide',111)
     label(c,imperial?'mi':'km',34,y+20,22,'#c7bda3',504,'left')
     const units=val*scale
@@ -507,7 +508,7 @@ function plot(c,s,imperial,track,atlas){
   const x=301,y=174,z=routeScale
   const theta=heading(s.d)+(s.yaw||0)
   roadPoint(s.d,s.l||0,0,vehicle)
-  if(atlas){
+  if(atlas&&!onCircuit){
     // At the outer survey boundary draw water under the rotated chart.
     // An uncovered corner must never contain a previous frame's route.
     c.fillStyle='#153e59';c.fillRect(0,0,512,256)
@@ -622,7 +623,7 @@ export function makeInstruments(atlas=null){
     if(reset||t-lastTime>=.032||s.gear!==lastGear||beam!==lastBeam){
       const v=round(scaleSpeed(s,imperial))
       const g=s.gear<0?'R':s.gear||'N'
-      const remaining=max(0,LENGTH-s.d)*.001*distanceUnit(imperial)
+      const remaining=toGo(s.d)*.001*distanceUnit(imperial)
       live.drawImage(base.canvas,0,0)
       if(id===0)corsa(live,s,v,g,remaining,headlights)
       else if(id===1)falco(live,s,v,g,remaining,imperial,headlights)

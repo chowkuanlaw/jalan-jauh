@@ -190,3 +190,9 @@ kbd{display:inline-block;min-width:2em;padding:.24em .55em .06em;text-align:cent
   .deck .play{padding-inline:.9em;font-size:1.05rem}
 }
 @media (prefers-reduced-motion:reduce){.stand img{transition:none}}
+
+/* Litar Sepang */
+.board li.lap{margin-top:.25rem;padding-top:.25rem;border-top:2px solid #ffffff59}
+.board .circuit{height:clamp(56px,16vh,150px);fill:none;stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.board .circuit line{stroke:var(--yellow);stroke-width:6}
+.board svg[hidden]{display:none}

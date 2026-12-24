@@ -5,6 +5,8 @@ export function countText(left){
   if(left>0)return String(Math.max(1,Math.ceil(left-1e-6)))
   return left>-1.1?'Go':''
 }
+// The five red lamps over the grid: one more each second, then all out.
+export const redLights=text=>{const n=Number(text);return n>0?COUNT+1-n:0}
 export function showCount(flag,text,audio){
   if(!flag||flag.textContent===text)return
   flag.textContent=text

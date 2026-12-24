@@ -1,9 +1,30 @@
 import {Vector3, MathUtils} from 'three'
+import {onCircuit,circuitName,startLaps} from './venue.js'
+import survey from './sepang.js'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
-export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-export const sections=[
+// On the circuit the laps are laid end to end: distance keeps counting while
+// the road repeats. A stage is one lap, and the timing line is LINE metres
+// after the point where the grid begins. LENGTH follows the number of laps.
+export const LINE=onCircuit?60:0
+export const STAGE=onCircuit?survey.lap:4000, CHUNK=80, PAVE=4.25, RAIL=4.68, CROWN=onCircuit?0:.00117
+export const MAX_LAPS=99
+export const GRID_L=onCircuit?3.4:1.67
+// Distance along the road from b to a. A lapped car on the same piece of
+// track counts as close, however many laps lie between the two.
+export const lapsApart=onCircuit?(a,b)=>Math.round((a-b)/STAGE)*STAGE:()=>0
+export const gapTo=onCircuit?(a,b)=>a-b-lapsApart(a,b):(a,b)=>a-b
+export let laps=startLaps
+export let LENGTH=onCircuit?LINE+laps*STAGE:24000
+export function setLaps(n){
+  if(!onCircuit)return
+  laps=Math.max(1,Math.min(MAX_LAPS,n|0))
+  LENGTH=LINE+laps*STAGE
+  sections.splice(0,sections.length,...lapList())
+}
+const lapList=()=>Array.from({length:laps},(_,i)=>({name:'Lap '+(i+1),label:circuitName,start:LINE+i*STAGE}))
+export const sections=onCircuit?lapList():[
   {name:'Tasik Kenyir',label:'Lakeside',start:0},
   {name:'Hutan Belum',label:'Old forest',start:4000},
   {name:'Kampung Muara',label:'The villages',start:8000},
@@ -11,12 +32,12 @@ export const sections=[
   {name:'Banjaran Titiwangsa',label:'Mountain pass',start:16000},
   {name:'Pantai Senja',label:'Sunset coast',start:20000}
 ]
-export const finishName='Tanjung Senja'
-export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
-export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
-export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
-export const creeks=[[3720,4676],[4968,5264]]
-export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
+export const finishName=onCircuit?'Finish':'Tanjung Senja'
+export const tunnels=onCircuit?[]:[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
+export const bridges=onCircuit?[]:[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
+export const towns=onCircuit?[]:[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
+export const creeks=onCircuit?[]:[[3720,4676],[4968,5264]]
+export const forests=onCircuit?[]:[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]
 export const ranges=(d,arr,pad=0)=>{
   for(let i=0;i<arr.length;i++){
     const a=arr[i]
@@ -52,14 +73,14 @@ export function noise(x,z){
   const k=i+j*9311
   return mix(mix(hash(k),hash(k+1),fx),mix(hash(k+9311),hash(k+9312),fx),fz)
 }
-export const stageAt=d=>clamp(Math.floor(d/STAGE),0,sections.length-1)
+export const stageAt=d=>clamp(Math.floor((d-LINE)/STAGE),0,sections.length-1)
 export function timeStr(t){
   if(!(t>=0)||!Number.isFinite(t))return '–:––.–––'
   const ms=Math.floor(t*1000+1e-6)
   return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 // All world queries share the same arc length table. Positive offset is the uphill shoulder.
-const pad=1600, size=LENGTH+pad*2+10
+const pad=onCircuit?0:1600, size=onCircuit?STAGE+3:24000+pad*2+10
 const X=new Float64Array(size), Z=new Float64Array(size), Y=new Float64Array(size),
       A=new Float64Array(size), K=new Float64Array(size), S=new Float64Array(size), B=new Float64Array(size)
 const elevation=[
@@ -74,6 +95,62 @@ function sampleSpline(points,d,i){
   return mix(y,t,f*f*(3-2*f))+f*(1-f)*((1-f)*m0-f*m1)
 }
 const initHeading=[[-1700,0],[-440,-.16],[-189,.31],[-76,-.028],[-12,-.009],[5,.007],[73,.395],[105,.48],[190,-.281],[235,-.336],[317,.385],[376,.416],[468,-.174],[552,-.465],[661,.199],[721,.192],[851,-.354],[999,-.196]]
+// One lap, one sample per metre, from the survey in sepang.js.
+const unpack=(list,scale)=>{let v=0;return Float64Array.from(list,(x,i)=>(v=i?v+x:x)/scale)}
+const around=(list,step,i)=>{ // smooth lookup in a closed list
+  const n=list.length,x=((i/step)%n+n)%n,j=Math.floor(x),f=x-j,last=n*step>STAGE?(STAGE-(n-1)*step)/step:1
+  const g=j===n-1?Math.min(1,f/last):f
+  return mix(list[j],list[(j+1)%n],g)
+}
+const track=onCircuit?{right:new Float64Array(STAGE),left:new Float64Array(STAGE),line:new Float64Array(STAGE),bend:new Float64Array(STAGE),
+  wallR:new Float64Array(STAGE),wallL:new Float64Array(STAGE),kerbR:new Float64Array(STAGE),kerbL:new Float64Array(STAGE)}:null
+let around360=0
+function buildLap(){
+  const n=STAGE,x=unpack(survey.x,100),y=unpack(survey.y,100),z=unpack(survey.z,100)
+  const at=i=>((i-LINE)%n+n)%n // the grid starts LINE metres before the line
+  const r=unpack(survey.r,100),l=unpack(survey.l,100),line=unpack(survey.line,100),wr=unpack(survey.wr,10),wl=unpack(survey.wl,10)
+  // The centimetre survey carries a little noise. Average the heading.
+  const raw=new Float64Array(n)
+  for(let i=0;i<n;i++){const a=(i+n-1)%n,b=(i+1)%n;raw[i]=Math.atan2(x[b]-x[a],y[b]-y[a])}
+  for(let i=1;i<n;i++)raw[i]+=Math.round((raw[i-1]-raw[i])/TAU)*TAU
+  around360=TAU*Math.round((raw[n-1]-raw[0])/TAU)
+  const smoothed=i=>{let s=0,w=0;for(let j=-9;j<=9;j++){const k=i+j,g=Math.exp(-j*j/24),m=((k%n)+n)%n;s+=g*(raw[m]+Math.floor(k/n)*around360);w+=g}return s/w}
+  const first=smoothed(at(0))
+  for(let i=0;i<size;i++){
+    const m=at(i)
+    let h=smoothed(m)-first
+    h+=(i>=LINE?around360:0)+Math.floor(Math.max(0,i-LINE)/n)*around360
+    X[i]=x[m]-x[at(0)];Z[i]=-(y[m]-y[at(0)]);A[i]=h+first;Y[i]=around(z,4,m)+16
+  }
+  const wrap=(list,i)=>i<0?list[i+n]-(list===A?around360:0):i>=n?list[i-n]+(list===A?around360:0):list[i]
+  for(let i=0;i<size;i++){
+    const m=i%n
+    S[i]=(wrap(Y,(m+1)%n)-wrap(Y,(m+n-1)%n))*.5
+    K[i]=(wrap(A,m+1)-wrap(A,m-1))*.5
+  }
+  for(let i=0;i<n;i++){
+    const m=at(i)
+    B[i]=clamp((wrap(A,i+15)-wrap(A,i-15))*-.05,-.028,.028)
+    track.right[i]=around(r,4,m);track.left[i]=around(l,4,m);track.line[i]=around(line,2,m)
+    track.wallR[i]=around(wr,4,m);track.wallL[i]=around(wl,4,m)
+  }
+  for(let i=n;i<size;i++)B[i]=B[i-n]
+  // Path of the racing line: its own curvature decides how fast a bend is.
+  const px=new Float64Array(n),pz=new Float64Array(n)
+  for(let i=0;i<n;i++){px[i]=X[i]+Math.cos(A[i])*track.line[i];pz[i]=Z[i]+Math.sin(A[i])*track.line[i]}
+  const w=8
+  for(let i=0;i<n;i++){
+    const a=(i+n-w)%n,b=(i+w)%n,ux=px[i]-px[a],uz=pz[i]-pz[a],vx=px[b]-px[i],vz=pz[b]-pz[i]
+    track.bend[i]=Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz)/(.5*(Math.hypot(ux,uz)+Math.hypot(vx,vz)))
+  }
+  // Kerbs line the inside of each bend and the way out of it.
+  for(let i=0;i<n;i++){
+    let inR=0,inL=0
+    for(let j=-26;j<=26;j+=2){const k=K[(i+j+n)%n];inR=Math.max(inR,k);inL=Math.max(inL,-k)}
+    for(let j=14;j<=70;j+=4){const k=K[(i-j+n)%n];inR=Math.max(inR,-k);inL=Math.max(inL,k)}
+    track.kerbR[i]=smooth(.0035,.0055,inR);track.kerbL[i]=smooth(.0035,.0055,inL)
+  }
+}
 function buildPath(){
   const nodes=initHeading.slice()
   const rng=random(0xd66e21)
@@ -111,9 +188,32 @@ function buildPath(){
   const ox=X[pad],oz=Z[pad]
   for(let i=0;i<size;i++){X[i]-=ox;Z[i]-=oz}
 }
-buildPath()
-const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
-export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
+if(onCircuit)buildLap()
+else buildPath()
+const lapOf=d=>Math.floor(d/STAGE)
+const get=onCircuit?(data,d)=>{const a=d-lapOf(d)*STAGE,i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
+  :(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
+export const heading=onCircuit?d=>get(A,d)+lapOf(d)*around360:d=>get(A,d)
+const ring=(data,d)=>{const a=d-lapOf(d)*STAGE,i=Math.floor(a);return mix(data[i],data[(i+1)%STAGE],a-i)}
+// Half width of the tarmac, distance to the barrier and strength of the kerb,
+// on the left (side < 0) or right.
+export const halfWidth=(d,side)=>onCircuit?ring(side<0?track.left:track.right,d):PAVE
+export const wallAt=(d,side)=>onCircuit?ring(side<0?track.wallL:track.wallR,d):RAIL
+export const kerbAt=(d,side)=>onCircuit?ring(side<0?track.kerbL:track.kerbR,d):0
+export const racingLine=d=>onCircuit?ring(track.line,d):0
+export const lineCurve=d=>onCircuit?ring(track.bend,d):curve(d)
+export const KERB=1.25
+// What a wheel stands on away from the tarmac: kerb, grass and gravel, 0 to 1.
+export function footing(d,l,out={}){
+  const side=l<0?-1:1,x=Math.abs(l),edge=halfWidth(d,side),beyond=x-edge,kerb=kerbAt(d,side)
+  const lip=KERB*kerb
+  out.kerb=beyond>-.05&&beyond<KERB?kerb*smooth(-.05,.12,beyond):0
+  out.grass=smooth(lip-.05,lip+.35,beyond)
+  const room=wallAt(d,side)-edge
+  out.gravel=room>13?smooth(5.2,7.4,beyond)*smooth(13,17,room):0
+  return out
+}
+export const grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
 export function roadPoint(d,l=0,h=0,target=new Vector3()){
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))
@@ -123,6 +223,7 @@ export function direction(d,target=new Vector3()){
   return target.set(Math.sin(a),grade(d),-Math.cos(a)).normalize()
 }
 export function sidePoint(d,l,h=0,target=new Vector3()){
+  if(onCircuit)return roadPoint(d,l,h,target)
   const limited=clamp(l,-32,32)
   roadPoint(d,limited,h,target)
   target.x+=l-limited
@@ -145,6 +246,7 @@ export function drift(d,l){
   return (.023+.287*smooth(-.223,.794,pile))*line*verge
 }
 export function terrainHeight(d,l){
+  if(onCircuit)return altitude(d)+l*bank(d)
   if(l< -32){
     // Continue the road section down to the actual water level. The old
     // profile resumed climbing offshore and was cut off at a constant
@@ -237,4 +339,14 @@ export function groundPoint(d,l,h=0){
 export function tunnelShade(d){
   const m=ranges(d,tunnels,9)
   return m?smooth(-7,9,Math.min(d-m[0],m[1]-d)):0
+}
+// Metres left to show the driver. Practice has no finish, so count each lap.
+export const toGo=d=>Math.max(0,laps<=20?LENGTH-d:STAGE-(((d-LINE)%STAGE)+STAGE)%STAGE)
+// The whole circuit, north up, fitted to a box. Returns a function that places
+// any distance and offset, for the outline and for the cars on it.
+export function circuitPlan(x,y,w,h){
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9
+  for(let d=0;d<STAGE;d+=20){const p=roadPoint(d);x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z)}
+  const k=Math.min(w/(x1-x0),h/(z1-z0)),v=new Vector3()
+  return (d,l=0)=>{roadPoint(d,l,0,v);return [x+w/2+(v.x-(x0+x1)/2)*k,y+h/2+(v.z-(z0+z1)/2)*k]}
 }

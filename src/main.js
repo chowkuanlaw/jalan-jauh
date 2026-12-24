@@ -2,7 +2,7 @@ import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
-import {RaceStart,showCount} from './countdown.js'
+import {RaceStart,redLights,showCount} from './countdown.js'
 import {FramePacer,frameRates} from './pacing.js'
 import {nextScale,resolutionPlan,WorkTimer} from './driving-resolution.js'
 import {stillSamples} from './lens.js'
@@ -11,7 +11,7 @@ import {designFor,normalizedPaint} from './livery.js'
 import {SectorBook} from './sectors.js'
 import {Trial} from './trial.js'
 import {climate} from './climate.js'
-import {Renderer} from './renderer.js'
+import {onCircuit,lapChoices} from './venue.js'
 import {Drive,TICK} from './drive.js'
 import {garageCars,chassisOf,colours,paint} from './motor.js'
 import {clamp,tunnelShade,sections,STAGE} from './route.js'
@@ -31,19 +31,19 @@ function settings(){
   const p={
     sky:0,weather:0,layout:0,difficulty:0,camera:0,car:3,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
-    muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
+    muted:false,laps:0,litar:0,bestLap:0,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
   }
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1,laps:2}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
     if(typeof p[key]==='number'&&Number.isFinite(value)){
       if(key in caps)p[key]=clamp(Math.round(value),0,caps[key])
-      else p[key]=clamp(value,0,key==='best'?1e6:1)
+      else p[key]=clamp(value,0,['best','litar','bestLap'].includes(key)?1e6:1)
     }
   }
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
@@ -60,12 +60,14 @@ function fatal(e){
 export class Strada {
   constructor(){
     this.prefs=settings()
+    const asked=lapChoices.indexOf(Number(params.get('laps')))
+    if(asked>=0)this.prefs.laps=asked
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
     this.trial=new Trial()
     this.sectors=new SectorBook(staging)
-    this.journey=new Journey(staging)
+    this.journey=new Journey(staging||onCircuit)
     this.audio=new AudioDirector(this.prefs)
     this.audio.onTrack=id=>{
       this.save()
@@ -87,10 +89,12 @@ export class Strada {
     this.dirty=true
   }
   async prepare(){
+    const ready=onCircuit?'Ready at Litar Sepang':'Ready at Tasik Kenyir'
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,'Opening the route')
-    const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
-    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
+    const {CircuitRenderer,Renderer}=await (onCircuit?import('./circuit.js'):import('./renderer.js'))
+    const game=this.game=new (CircuitRenderer??Renderer)(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
+    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
@@ -104,11 +108,11 @@ export class Strada {
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Tasik Kenyir')
+    report(.97,ready)
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Tasik Kenyir')
+    report(1,ready)
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -120,13 +124,14 @@ export class Strada {
     if(!staging){
       const mode=params.get('mode')
       const room=params.get('room')
+      if(params.has('lobby'))this.menu.show('lobby')
       if(room){
         this.menu.show('lobby')
         if(room==='quick')this.room.quick()
         else if(room==='new')this.room.act('create')
         else if(roomCode(room))this.room.enter(roomCode(room),false)
       }else if(mode==='race'||mode==='trial')this.restart(0,mode)
-      else if(/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
+      else if(!onCircuit&&/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
     }
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
@@ -164,6 +169,9 @@ export class Strada {
       this.invalidate()
     })
   }
+  // The best complete run here, kept apart for the road and the circuit.
+  get best(){return this.prefs[onCircuit?'litar':'best']}
+  set best(v){this.prefs[onCircuit?'litar':'best']=v}
   installStudio(){
     const g=this.game,s=this.state
     g.scale=1;g.nature.density=1;g.resize()
@@ -190,6 +198,7 @@ export class Strada {
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
   restart(distance=0,mode=this.state.mode){
     this.state.difficulty=this.room.active?this.room.setup.difficulty:this.prefs.difficulty
+    this.state.laps=lapChoices[this.room.active?this.room.setup.laps:this.prefs.laps]
     this.state.reset(distance,mode)
     if(mode==='race'&&!this.room.active)this.launch.arm()
     else this.launch.cancel()
@@ -266,6 +275,7 @@ export class Strada {
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
+    this.hud.bestLap=p.bestLap
     this.hud.updatePrefs(p)
     this.hud.nextMap=0
     this.save()
@@ -284,7 +294,7 @@ export class Strada {
     const orbit=this.menu.orbit
     const button=this.menu.root.querySelector('[data-action="download"]')
     const label=button?.innerHTML
-    const name=sections[Math.min(5,s.sector)].name
+    const name=(onCircuit?'Litar Sepang':sections[Math.min(5,s.sector)].name)
     const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
     if(button){button.disabled=true;button.textContent='Exposing…'}
@@ -387,17 +397,24 @@ export class Strada {
     }
     if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')
-    if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
+    if(onCircuit&&(type==='split'||type==='finish'))this.lapDone(s)
+    if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival)+(this.newBest?'   Best lap':''),3)
     if(type==='finish'){
       if(s.pair){this.menu.show('duoFinish');return}
-      if(s.racing&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){
-        this.record=true;this.prefs.best=s.timing;this.save()
+      if(s.racing&&s.valid&&(!this.best||s.timing<this.best)){
+        this.record=true;this.best=s.timing;this.save()
       }
       this.journey.finish(s)
       this.sectors.finish(s,this.trial,this.prefs.rival)
       this.trial.finish(s,this.record,!staging)
       this.menu.show('finish')
     }
+  }
+  lapDone(s){
+    const time=s.sectorTimes.at(-1),best=this.prefs.bestLap
+    this.newBest=!staging&&time>30&&(!best||time<best)&&(s.entry===0||s.sectorTimes.length>1)
+    if(this.newBest){this.prefs.bestLap=time;this.save()}
+    this.hud.bestLap=this.prefs.bestLap
   }
   measure(now,dt){
     const f=this.stats
@@ -441,6 +458,10 @@ export class Strada {
         this.dirty=true
       }
       showCount(document.getElementById('duoCount'),this.menu.page?'':this.launch.text,this.audio)
+    }
+    if(onCircuit){
+      const lights=this.menu.page?0:redLights(document.getElementById('duoCount').textContent)
+      if(lights!==g.redLights){g.redLights=lights;this.dirty=true}
     }
     // A shared race never waits for one driver's menu.
     const live=this.room.racing

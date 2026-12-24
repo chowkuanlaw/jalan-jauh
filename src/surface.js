@@ -37,7 +37,7 @@ varying vec3 P,N;
 varying vec2 coord;
 varying vec3 paint;
 `
-const glint=/*glsl*/`
+export const glint=/*glsl*/`
 uniform float timedRun;
 uniform vec4 cars[6];
 uniform vec4 lampOutput[7];

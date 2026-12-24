@@ -1,7 +1,8 @@
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
-import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
+import {onCircuit} from './venue.js'
+import {wallAt,LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
 export const WRECK_DELTA_V=15
@@ -262,6 +263,7 @@ export function vehicleContact(player,traffic,isPlayer=true){
 }
 
 export function roadWidth(d,side,rails){
+  if(onCircuit)return wallAt(d,side)-.2
   const deck=blend(d,bridges,6)
   const tunnel=blend(d,tunnels,7)
   const ordinary=side<0?RAIL-.033:PAVE+.135
@@ -274,7 +276,7 @@ export function barrierContact(s,isPlayer=true,rails=s.rails){
   const id=isPlayer?s.carId:s.id
   const v=s.yaw+(!isPlayer&&s.sign<0?PI:0),c=cos(v),r=sin(v)
   const upright=lineup[id].edge*abs(c)
-  if(abs(s.l)+upright+2.42*abs(r)+.071<min(PAVE+.057,width))return
+  if(abs(s.l)+upright+2.42*abs(r)+.071<(onCircuit?width-1.6:min(PAVE+.057,width)))return
   // Arc curvature makes the rail stand closer to the front and rear
   // corners on the outside of a bend. Test each chamfer against that arc.
   const k=curve(s.d),scale=1/max(.8,1-k*s.l),arc=k*scale

@@ -50,8 +50,8 @@ export async function warmDevice(g,progress,interior=false){
   const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen)
   // Override materials for the two shadow passes.
   const rock=g.nature.sets[5]
-  if(rock){
-    const instance=Object.create(rock)
+  if(rock||g.world){
+    const instance=Object.create(rock??g.world.userData.wood.children[0])
     instance.material=g.nature.depth;instance.children=[]
     programs.push(instance)
   }

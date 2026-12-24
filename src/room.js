@@ -7,7 +7,8 @@ import {garageCars,colours} from './motor.js'
 import {countText,showCount} from './countdown.js'
 import {raceGrid,difficultyNames,raceAfterFinish} from './race.js'
 import {weatherNames} from './climate.js'
-import {clamp,roadPoint} from './route.js'
+import {onCircuit,lapChoices,trackNames,trackQuery} from './venue.js'
+import {LENGTH,clamp,gapTo,roadPoint} from './route.js'
 import {icon} from './icons.js'
 import {Vector3} from 'three'
 
@@ -39,7 +40,7 @@ export class Room{
     this.open=new Map()
     this.code='';this.host=false;this.phase='idle';this.notice='';this.ready=false
     this.offset=0;this.best=Infinity
-    this.setup={weather:0,sky:1,difficulty:0,ai:true,listed:true}
+    this.setup={weather:0,sky:1,difficulty:0,ai:true,listed:true,track:onCircuit?1:0,laps:0}
     try{this.name=cleanName(localStorage.getItem('jalan-jauh-name'))}catch{}
     this.name||=''
   }
@@ -69,19 +70,23 @@ export class Room{
     if(m?.ev!=='ad'||!roomCode(m.c)||m.c!==roomCode(m.c)||m.c===this.code)return
     if(m.gone)this.open.delete(m.c)
     else{
-      this.open.set(m.c,{code:m.c,name:cleanName(m.n)||'Driver',count:clamp(m.k|0,1,SEATS),on:!!m.on,seen:Date.now()})
+      this.open.set(m.c,{code:m.c,name:cleanName(m.n)||'Driver',count:clamp(m.k|0,1,SEATS),on:!!m.on,track:m.tk===1?1:0,seen:Date.now()})
       // Two drivers who searched at the same moment each made a room. The one
       // with the later code moves over.
-      if(this.auto&&this.host&&!this.peers.size&&this.phase==='lobby'&&!m.on&&(m.k|0)<SEATS&&m.c<this.code){this.move(m.c);return}
+      if(this.auto&&this.host&&!this.peers.size&&this.phase==='lobby'&&!m.on&&(m.tk===1?1:0)===this.setup.track&&(m.k|0)<SEATS&&m.c<this.code){this.move(m.c);return}
     }
     this.refresh()
   }
   list(gone=false){
     if(!this.host||!this.lobby)return
     const shut=gone||!this.setup.listed||this.humans>=SEATS
-    this.lobby.send(shut?{ev:'ad',c:this.code,gone:1}:{ev:'ad',c:this.code,n:this.name||'Driver',k:this.humans,on:this.phase!=='lobby'?1:0})
+    this.lobby.send(shut?{ev:'ad',c:this.code,gone:1}:{ev:'ad',c:this.code,n:this.name||'Driver',k:this.humans,on:this.phase!=='lobby'?1:0,tk:this.setup.track})
   }
-  free(){return this.rooms().find(r=>!r.on&&r.count<SEATS)}
+  elsewhere(code,circuit){
+    this.say({ev:'bye',h:0})
+    location.replace(location.pathname+trackQuery(circuit,code?'room='+code:'lobby=1')+(isLocal()?'#local':''))
+  }
+  free(){return this.rooms().find(r=>!r.on&&r.count<SEATS&&r.track===(onCircuit?1:0))}
   rooms(){
     const now=Date.now()
     return [...this.open.values()].filter(r=>now-r.seen<9000).sort((a,b)=>a.on-b.on||b.count-a.count)
@@ -118,13 +123,13 @@ export class Room{
     catch(e){w.close();this.wire=null;this.work='';this.notice=messages[e.message]||messages.network;this.refresh(true);return}
     this.code=code;this.host=host;this.phase='lobby';this.joined=Date.now();this.ready=false;this.work=''
     this.peers.clear();this.hostId=host?this.id:'';this.offset=0;this.best=Infinity;this.auto=0
-    if(host)Object.assign(this.setup,{weather:p.weather,sky:p.sky,difficulty:p.difficulty})
+    if(host)Object.assign(this.setup,{weather:p.weather,sky:p.sky,difficulty:p.difficulty,laps:p.laps})
     this.say(this.hello())
     this.timer=setInterval(()=>this.beat(),1500)
     if(host&&!this.lobby)await this.shareLobby()
     if(!host){this.lobby?.close();this.lobby=null}
     this.list()
-    try{history.replaceState(null,'',location.pathname+'?room='+code+(isLocal()?'#local':''))}catch{}
+    try{history.replaceState(null,'',location.pathname+trackQuery(onCircuit,'room='+code)+(isLocal()?'#local':''))}catch{}
     this.app.applyPrefs()
     this.refresh(true)
   }
@@ -143,10 +148,10 @@ export class Room{
     this.code='';this.host=false;this.phase='idle';this.peers.clear();this.ready=false;this.auto=0
     this.notice=messages[reason]||''
     this.tags(false)
-    try{history.replaceState(null,'',location.pathname+(isLocal()?'#local':''))}catch{}
+    try{history.replaceState(null,'',location.pathname+trackQuery()+(isLocal()?'#local':''))}catch{}
     const a=this.app
     if(running){
-      a.restart(Math.min(a.state.d,23900),'drive')
+      a.restart(Math.min(a.state.d,LENGTH-100),'drive')
       if(reason)a.hud.toast(this.notice,4)
     }else a.applyPrefs()
     this.refresh(true)
@@ -224,8 +229,10 @@ export class Room{
     }
   }
   adopt(set){
+    // The host is at the other track: open this room there.
+    if((set.track===1)!==onCircuit&&this.phase==='lobby'){if(this.code)this.elsewhere(this.code,set.track===1);return}
     const was=JSON.stringify(this.setup),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0
-    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,2),ai:!!set.ai,listed:!!set.listed}
+    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,2),ai:!!set.ai,listed:!!set.listed,track:onCircuit?1:0,laps:int(set.laps,lapChoices.length)}
     if(JSON.stringify(this.setup)!==was)this.app.applyPrefs()
   }
   // ---- the race
@@ -342,7 +349,7 @@ export class Room{
     const s=this.app.state,cam=this.app.game.camera,v=this.point??=new Vector3(),w=innerWidth,h=innerHeight
     const seen=new Set()
     if(!s.finished)for(const [id,t] of this.cars){
-      if(!t.net||id.startsWith('ai')||!t.active||Math.abs(t.d-s.d)>260)continue
+      if(!t.net||id.startsWith('ai')||!t.active||Math.abs(gapTo(t.d,s.d))>260)continue
       roadPoint(t.d,t.l,1.95,v).project(cam)
       if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)continue
       let tag=box.querySelector('[data-id="'+id+'"]')
@@ -365,7 +372,7 @@ export class Room{
     for(const id in typed)if(typed[id]!=null&&$(id))$(id).value=typed[id]
     if(focus)$(focus)?.focus()
   }
-  get invitation(){return location.origin+location.pathname+'?room='+this.code+(isLocal()?'#local':'')}
+  get invitation(){return location.origin+location.pathname+trackQuery(onCircuit,'room='+this.code)+(isLocal()?'#local':'')}
   markup(){
     const say=this.notice?'<p class="driveMessage" role="status">'+safe(this.notice)+'</p>':''
     if(!this.online)return '<div class="stack">'+note('Multiplayer needs the online version of Jalan Jauh.')+'</div>'
@@ -374,10 +381,11 @@ export class Room{
       const list=this.rooms()
       return '<div class="stack lobbyBody">'+say+
         '<label for="pilotName" class="driveTag">Your name</label><input class="roomField" id="pilotName" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Driver" value="'+safe(this.name)+'">'+
+        row('track','Track','pin',icon('left',14)+trackNames[onCircuit?1:0]+icon('arrow',14))+
         row('quick','Quick match','chequers','Join or start a race',true)+row('create','Create a room','duo')+
         '<label for="driveCode" class="driveTag roomGap">Room code</label><input class="roomField" id="driveCode" maxlength="40" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">'+
         row('join','Join with code','duoKey')+
-        '<span class="driveTag roomGap">Open rooms</span>'+(list.length?list.map(r=>row('open-'+r.code,safe(r.name)+'’s room','road',r.on?'Racing':r.count+' / '+SEATS)).join(''):note('No open rooms right now. Create one and other drivers will see it here.'))+'</div>'
+        '<span class="driveTag roomGap">Open rooms</span>'+(list.length?list.map(r=>row('open-'+r.code,safe(r.name)+'’s room, '+trackNames[r.track],r.track?'chequers':'road',r.on?'Racing':r.count+' / '+SEATS)).join(''):note('No open rooms right now. Create one and other drivers will see it here.'))+'</div>'
     }
     const s=this.setup,you={...this.me(),rd:this.ready,h:this.host,you:true}
     const people=[you,...this.peers.values()].sort((a,b)=>b.h-a.h||(a.t||0)-(b.t||0))
@@ -391,7 +399,7 @@ export class Room{
         busy?note('A race is on. You join the next one.'):row('ready',this.ready?'Ready. Waiting for the host':'I’m ready','check','',!this.ready))+
       (this.auto?note('The race starts by itself in a few seconds.'):'')+
       choose('car','My car',garageCars[this.app.state.garage].name,'car')+choose('paint','Colour',colours[you.p][0],'tune')+
-      (this.host?choose('weather','Weather',weatherNames[s.weather],'sun')+choose('sky','Lighting',skies[s.sky],'sun')+
+      (this.host&&onCircuit?choose('laps','Laps',lapChoices[s.laps],'road'):'')+(this.host?choose('weather','Weather',weatherNames[s.weather],'sun')+choose('sky','Lighting',skies[s.sky],'sun')+
         choose('ai','Computer cars',s.ai?'Fill empty places':'Off','car')+(s.ai?choose('difficulty','Computer pace',difficultyNames[s.difficulty],'timer'):'')+
         choose('listed','Show in open rooms',s.listed?'Yes':'No','view'):
         note(weatherNames[s.weather]+' weather, '+skies[s.sky].toLowerCase()+' light. The host sets these.'))+
@@ -420,7 +428,12 @@ export class Room{
       if(!code){this.notice=messages.code;this.refresh(true);$('driveCode')?.focus();return}
       return this.enter(code,false)
     }
-    if(name.startsWith('open-'))return this.enter(roomCode(name.slice(5)),false)
+    if(name==='track'&&!this.active){this.elsewhere('',!onCircuit);return}
+    if(name.startsWith('open-')){
+      const code=roomCode(name.slice(5)),there=this.open.get(code)?.track===1
+      if(there!==onCircuit){this.elsewhere(code,there);return}
+      return this.enter(code,false)
+    }
     if(name==='back'){this.back();return}
     if(!this.active)return
     if(name==='leave'){this.leave();return}
@@ -439,6 +452,7 @@ export class Room{
     if(this.host){
       if(name==='weather')spin('weather',weatherNames.length)
       if(name==='sky')spin('sky',3)
+      if(name==='laps')spin('laps',lapChoices.length)
       if(name==='difficulty')spin('difficulty',2)
       if(name==='ai')this.setup.ai=!this.setup.ai
       if(name==='listed')this.setup.listed=!this.setup.listed

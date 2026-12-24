@@ -1,4 +1,5 @@
 import {variantAt,localTint} from './fleet.js'
+import {onCircuit} from './venue.js'
 import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
 import {setup,damp} from './chassis.js'
@@ -40,7 +41,7 @@ function stream(s,start){
 export function resetTraffic(s,start){
   s.race=null
   if(s.competing)resetRace(s)
-  else if(s.pair){s.traffic=[];s.streaming=false}
+  else if(s.pair||onCircuit){s.traffic=[];s.streaming=false}
   else stream(s,start)
   s.nearby=[]
   s.nextPlan=0
@@ -266,7 +267,7 @@ export function updateTraffic(s,dt){
     if(t.active&&abs(t.d-s.d)<570)near.push(t)
     return
   }
-  if(!s.trafficEnabled||s.racing){
+  if(!s.trafficEnabled||s.racing||onCircuit){
     if(s.traffic.length){
       for(const t of s.traffic)t.active=false
       s.traffic.length=0

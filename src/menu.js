@@ -7,7 +7,9 @@ import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture,Turntable} from './orbit.js'
 import {lookouts} from './lookouts.js'
-import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
+import {onCircuit,circuitName,lapChoices,trackNames,trackQuery,TRIAL_LAPS} from './venue.js'
+import {drawCircuit} from './navigation.js'
+import {circuitPlan,LINE,laps,sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
 import {garageCars,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
@@ -23,10 +25,11 @@ const labels={
   quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
-  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
+  track:tracks,laps:lapChoices,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
 }
 function drawRoute(s,imperial,bookmark){
   const c=$('routeMap').getContext('2d')
+  if(onCircuit){c.clearRect(0,0,932,620);drawCircuit(c,s,circuitPlan(40,30,852,560),{width:13,dot:15});return}
   const W=932,H=224
   c.clearRect(0,0,W,H)
   const points=[]
@@ -193,20 +196,23 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={home:'Main menu',lobby:'Multiplayer',duoFinish:'Tanjung Senja',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const labelsMap={home:'Main menu',lobby:'Multiplayer',duoFinish:'Tanjung Senja',venue:'Change track',exitPair:'End drive?',pause:'Pause',race:onCircuit?'Race':'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:onCircuit?circuitName:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:onCircuit?'Lap times':'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=garageCars[s.garage]
     const mark=this.app.journey.option(s)
     const bookmark=mark?row('bookmark','Saved drive','pin',km(mark/1000)):''
-    const times=s.sectorTimes.length?row('splits','Sector times','flag'):''
+    const times=s.sectorTimes.length?row('splits',onCircuit?'Lap times':'Sector times','flag'):''
+    const length=km(onCircuit?5.543*(this.page==='trial'?TRIAL_LAPS:s.finished||s.competing?laps:lapChoices[p.laps]):24)
+    const event3=onCircuit&&(s.finished||s.competing)?laps:lapChoices[p.laps]
+    const where=onCircuit?circuitName+' &nbsp; / &nbsp; '+event3+' laps':'Laluan Senja &nbsp; / &nbsp; '+km(24)
     const normalHints=hints(['resume','Drive','W'],['select','Select','Enter'],['back','Back','Esc'])
     const backHint=hints(['select','Select','Enter'],['back','Back','Esc'])
     let body='',footer=normalHints
     if(this.page==='pause'){
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
-        (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
+        (s.racing?'':row('race',onCircuit?'Race':'Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (event?'':row('lobby','Multiplayer','duo'))+bookmark+row('route','Route map','pin')+challenge+times+
+        (event?'':row('lobby','Multiplayer','duo'))+bookmark+row('route',onCircuit?'Track map':'Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+row('home','Main menu','home')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -273,8 +279,10 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Laluan Senja &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
-       (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
+      if(onCircuit)body='<div class="stack"><div class="kicker">'+km(5.543)+' a lap &nbsp; / &nbsp; 15 corners &nbsp; / &nbsp; Clockwise</div><canvas id="routeMap" width="932" height="620"></canvas>'+
+        stats([['Best lap',p.bestLap?timeStr(p.bestLap):'—']])+(event?'':row('venue','Go to '+trackNames[0],'road',icon('arrow',15)))+row('back','Back','left')+'</div>'
+      else body='<div class="stack"><div class="kicker">Laluan Senja &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
+       (event?'':row('venue','Go to '+circuitName,'chequers',icon('arrow',15))+row('lookouts','Scenic starts','view',icon('arrow',15)))+
        sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
        '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
       footer=backHint
@@ -291,49 +299,50 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">Laluan Senja &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
-        '<div class="detail">Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.</div>'+
-        raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
+      body='<div class="stack"><div class="kicker">'+where+'</div><div class="subhead">'+(onCircuit?'Six cars, '+lapChoices[p.laps]+' laps':'Six cars to '+finishName)+'</div>'+
+        '<div class="detail">'+(onCircuit?'Go when the lights go out. Brake before the bend, clip the inside kerb and stay off the grass: it is slippery, and the gravel stops you.':'Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.')+'</div>'+
+        raceTable(s,p)+row('raceNow','Start race','chequers')+(onCircuit?adjust('set-laps','Laps',lapChoices[p.laps],'road'):'')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='standings'){
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+(onCircuit?laps+' laps':km(24))+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
         raceTable(s,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
-    if(['restart','trial','endTrial','endRace','travel','bookmark','home'].includes(this.page)){
+    if(['restart','trial','endTrial','endRace','travel','bookmark','home','venue'].includes(this.page)){
       const message={
-        restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
-        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
+        restart:['Back to the start',onCircuit?'Your car goes back to the grid.':'This will restart the entire route.','Restart','restartNow'],
+        trial:[onCircuit?'Three laps, alone.':'One road. Six sectors.',onCircuit?'Three laps against the clock with the track to yourself. Your best run comes back as a ghost to chase. Hitting a barrier or asking for a repair adds time.':'Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
         home:[this.app.room.active?'Leave the room?':s.pair?'End the private drive?':s.competing?'Leave this race?':s.racing?'Leave this time trial?':'Leave this drive?',this.app.room.active?(this.app.room.host?'You are the host, so the room closes for everyone.':'The others can carry on without you.'):s.pair?'Going to the main menu ends the drive for both cars.':event?'Going to the main menu ends it. Your position and time will not be saved.':'Free drives are saved as you go. Carry on later from Saved drive in the pause menu.','Go to main menu','homeNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
-        bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
+        bookmark:[sections[Math.floor(mark/STAGE)]?.name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
+        venue:[onCircuit?trackNames[0]:circuitName,onCircuit?'A 24 km road from Tasik Kenyir over the hills to the sunset coast, with traffic.':'The Grand Prix circuit south of KL: 5.5 km a lap, 15 corners, no traffic.','Go there','venueNow'],
         travel:[sections[this.choice||0].name,'Start a new drive here with your current car and paint.','Start drive','travelNow']
       }[this.page]
       const line=this.app.trial.target(p.rival)
       const rival=line===this.app.trial.best&&line?'Best ghost':line?(p.rival===0?'Auto':'Pace car'):'Off'
       body='<div class="stack"><div class="subhead">'+message[0]+'</div><div class="detail">'+message[1]+'</div>'+
-        (this.page==='trial'?stats([['Personal best',p.best?timeStr(p.best):'—']]):'<br>')+
+        (this.page==='trial'?stats([['Personal best',this.app.best?timeStr(this.app.best):'—']]):'<br>')+
         row(message[3],message[2],'resume')+(this.page==='trial'?adjust('set-rival','Rival',rival+(line?' · '+timeStr(line.duration):'')):'')+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='splits'){
-      body='<div class="stack"><div class="kicker">'+(s.competing?'Road race':s.racing?'Time trial':'Free drive')+' &nbsp; / &nbsp; '+car.name+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(s.competing?onCircuit?'Race':'Road race':s.racing?'Time trial':onCircuit?'Practice':'Free drive')+' &nbsp; / &nbsp; '+car.name+'</div>'+
         this.app.sectors.table(s,this.app.trial,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='finish'&&s.competing){
       const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
       labelsMap.finish=h
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+(onCircuit?where:finishName+' &nbsp; / &nbsp; '+km(24))+'</div>'+
         '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
-        raceTable(s,p)+(this.app.room.active?row('room-back','Back to the room','duo')+times+row('home','Main menu','home')+'</div>':row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+row('home','Main menu','home')+'</div>')
+        raceTable(s,p)+(this.app.room.active?row('room-back','Back to the room','duo')+times+row('home','Main menu','home')+'</div>':row('restartNow','Race again','restart')+times+row('freeNow',onCircuit?'Practice laps':'Free drive','road')+row('photo','Photo mode','photo')+row('home','Main menu','home')+'</div>')
       footer=hints(['select','Select','Enter'])
     }else if(this.page==='finish'){
-      body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+(onCircuit?circuitName:finishName)+'</div>'+
         stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
-        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+row('home','Main menu','home')+'</div>'
+        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow',onCircuit?'Practice laps':'Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route',onCircuit?'Track map':'Route map','pin'))+row('home','Main menu','home')+'</div>'
       footer=hints(['select','Select','Enter'])
     }
     if(this.page==='photo'){
@@ -345,7 +354,7 @@ export class Menu {
         (this.orbit.aperture?'<button data-action="focus" aria-label="Focus distance" title="Focus distance (G)">'+icon('view',17)+focus[this.orbit.focus]+'</button>':'')+'</div><div class="hints">'+
         ['front','set-sky','download','back'].map((a,i)=>'<button data-action="'+a+'">'+icon(['view','sun','save','close'][i])+' '+['Camera','Light','Save photo','Exit'][i]+'</button>').join('')+'</div>'
     }else{
-      const meta=car.name+'<i></i><span class="dim">'+km(s.d/1000)+'</span>'
+      const meta=car.name+'<i></i><span class="dim">'+(onCircuit?circuitName:km(s.d/1000))+'</span>'
       this.root.innerHTML='<div class="panel">'+brand+'<h1>'+labelsMap[this.page]+'</h1>'+body+'</div><div class="breadcrumb">'+meta+'</div>'+footer
     }
     if(this.page==='lobby')this.app.room.bind()
@@ -432,7 +441,7 @@ export class Menu {
         this.act('paint-'+((p.paints[s.garage]+colours.length+(right?1:-1))%colours.length))
       }else if(this.page==='photo'){
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
-      }else if(this.page==='lobby'&&/^room-(car|paint|weather|sky|ai|difficulty|listed)$/.test(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
+      }else if(this.page==='lobby'&&/^room-(track|laps|car|paint|weather|sky|ai|difficulty|listed)$/.test(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
       else if(this.page==='trial')this.act('set-rival',right?1:-1)
       else if(this.page==='race')this.act('set-difficulty',right?1:-1)
@@ -487,7 +496,7 @@ export class Menu {
     }
     app.audio.cue('confirm')
     if(event&&s.started&&(name.startsWith('car-')||name.startsWith('paint-')||name.startsWith('order-')||['factory','repaint','garage','workshop'].includes(name)))return
-    if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
+    if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','venue','venueNow','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
     if(s.competing&&['trial','endTrial','endTrialNow'].includes(name))return
     if(!s.competing&&['endRace','endRaceNow','standings'].includes(name))return
     if(name==='raceNow'){app.restart(0,'race');return}
@@ -530,6 +539,7 @@ export class Menu {
       this.choice=Number(name.slice(7));this.go('travel');return
     }
     if(name==='homeNow'){app.leave();return}
+    if(name==='venueNow'){location.assign(location.pathname+(trackQuery(!onCircuit)||''));return}
     if(name==='home'&&this.page!=='home'&&!s.pair&&!app.room.active&&!(event&&s.started&&!s.finished)){app.leave();return}
     if(name==='trialNow'){app.restart(0,'trial');return}
     if(name==='freeNow'){app.restart(0,'drive');return}

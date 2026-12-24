@@ -3,7 +3,8 @@ import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
+import {onCircuit} from './venue.js'
+import {LENGTH,mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 export async function fetchMaps(names,onLoad,images){
@@ -29,7 +30,7 @@ export class LightRig {
       shadeLastVP:U(M()), shadeLast:U(null), shadeHistory:U(0),
       probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),
       terrainReach:U(new T.Vector2(930,467)),
-      clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),
+      clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),rangeHeight:U(1),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
       eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
       lampOutput:U(lampField()),
@@ -47,13 +48,13 @@ export class LightRig {
     u.rain.value=rain
     u.damp.value=wetness
     u.rainCloud.value=cover
-    const a=this.style==='sunset'?1:this.style==='journey'?smooth(12500,23500,d):0
+    const a=this.style==='sunset'?1:this.style==='journey'?onCircuit?smooth(.3,1,d/Math.min(LENGTH,55000)):smooth(12500,23500,d):0
     const az=-.536
     const h=mix(.206,.062,a)
     u.canopySample.value.set(0,0)
     u.clock.value=time%2048
     u.dusk.value=a
-    u.seaGate.value=smooth(17260,20620,d)
+    u.seaGate.value=onCircuit?0:smooth(17260,20620,d)
     u.sun.value.set(Math.sin(az)*Math.cos(h),Math.sin(h),-Math.cos(az)*Math.cos(h))
     u.keyLight.value.set(mix(1.09,1.22,a),mix(.94,.639,a),mix(.71,.32,a))
     u.bounce.value.set(mix(.465,.378,a),mix(.495,.341,a),mix(.547,.39,a))
@@ -68,7 +69,7 @@ export class LightRig {
     u.odometer.value=d
     const tunnel=ranges(d,tunnels,281)
     if(tunnel)u.tunnelHue.value.fromArray(tunnelLampColors[tunnels.indexOf(tunnel)])
-    u.rangeShift.value=d*.000079
+    u.rangeShift.value=onCircuit?.9:d*.000079
   }
 }
 // Quantise the origin along the light's own two raster axes. A cached
@@ -145,7 +146,7 @@ float hash21(vec2 p){
 export const skyFunctions=/*glsl*/`
 uniform sampler2D luce,tramonto,aretes,lagoMap;
 uniform mat4 lagoVP;
-uniform float seaGate;
+uniform float seaGate,rangeHeight;
 const float itau=.15915494309;
 vec3 air(vec3 d,float u){
   // Both lookup tables describe the same 3D cloud. Their channels contain
@@ -207,7 +208,7 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   // blue distance. Vary the whole mountain group together, preserving
   // the undistorted shape of individual peaks at the water's edge.
   float sea=seaGate*smoothstep(-.86,.513,-d.x+max(0.,d.z)*.18);
-  float relief=.947/(1.+sea*sea*(3.74+1.62*cosSun));
+  float relief=.947*rangeHeight/(1.+sea*sea*(3.74+1.62*cosSun));
   vec2 suv=vec2(ua,(angle/relief+.051)/.47);
   vec4 mountain=textureLod(aretes,suv,passId*.75+.03);
   // Resolve the cold snow flutes against the warmer western faces.

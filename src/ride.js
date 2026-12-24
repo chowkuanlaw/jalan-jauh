@@ -2,7 +2,8 @@ import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
-import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {onCircuit} from './venue.js'
+import {footing,halfWidth,bridges,clamp,mix,noise,ranges,smooth} from './route.js'
 
 const {abs,exp,max,min}=Math
 // Nominal speed at which a *deep* film starts to lift an unloaded tread.
@@ -16,6 +17,7 @@ const patches=[
   [.842,-1.202,1.338], [.885,-1.317,1.453], [.823,-1.177,1.313]
 ].map(([hub,f,r])=>({x:Math.fround(hub)+.034,f:Math.fround(f),r:Math.fround(r)}))
 
+const foot={}
 function wheel(x,z){
   return {x,z,d:0,l:0,load:0,grip:1,shoulder:0,paint:0,puddle:0,film:0,
     skim:0,capacity:0,fx:0,fy:0,contactUse:0,...newCasing(),
@@ -30,7 +32,7 @@ export function resetRide(s){
     wheels:[wheel(-x,f),wheel(x,f),wheel(-x,r),wheel(x,r)], // FL FR RL RR
     burstMask:0,front:0,rear:0,frontSplit:0,rearSplit:0,track:x*2,water:0,drag:0,
     frontShock:0,leftShock:0,rack:0,frontRate:0,leftRate:0,rackRate:0,
-    pull:0,shoulder:0,heave:0,pitch:0,roll:0,vibration:0
+    pull:0,shoulder:0,gravel:0,heave:0,pitch:0,roll:0,vibration:0
   }
   resetRotors(s)
   resetWing(s)
@@ -116,7 +118,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   const move=smooth(.3,4.2,speed+abs(s.sideVel))
   const follow=1-exp(-dt*57)
   const filter=1-.77*smooth(27,78,speed)
-  let sum=0,edge=0
+  let sum=0,edge=0,loose=0
   for(let i=0;i<4;i++){
     const w=wheels[i]
     const axle=i<2?weightF:1-weightF
@@ -126,17 +128,18 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     w.d=d
     w.l=l
     const lane=abs(l)
-    w.shoulder=smooth(3.71,4.36,lane)
+    const under=onCircuit?footing(d,l,foot):null
+    w.shoulder=under?under.grass:smooth(3.71,4.36,lane)
     edge=max(edge,w.shoulder)
     // Continuous white edge and the short centre dashes. A 150 mm tread
     // footprint rounds the raised paint and its lower wet friction.
     const dash=abs(((d+5)%9+9)%9-4.5)
-    w.paint=1-smooth(.019,.151,abs(lane-3.937))+
+    w.paint=under?max(under.kerb*.8,1-smooth(.05,.15,abs(halfWidth(d,l<0?-1:1)-.12-lane))):1-smooth(.019,.151,abs(lane-3.937))+
       (1-smooth(.019,.151,lane))*(1-smooth(1.63,1.78,dash))
     const sample=sampler?sampler(l,d):0
     w.puddle=Number.isFinite(sample)?clamp(sample,0,1)*wet:0
     w.film=wet>0?mix(w.film,w.puddle,w.puddle>w.film?join:shed):0
-    w.stud=lane>3.86?shoulderContact(previous,d,l,w):0
+    w.stud=lane>3.86&&!under?shoulderContact(previous,d,l,w):0
     // At speed a continuous pool can support part of the footprint. A
     // lightly loaded or deflating tyre clears it less readily. A damp
     // road without standing water never produces this extra loss.
@@ -147,6 +150,12 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     }else w.skim=0
     w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim
     w.drag=filmDrag*w.film+.076*speed*w.shoulder+.176*w.skim
+    if(under){
+      // Grass is slippery. Gravel digs in and slows the car down hard.
+      w.grip-=.30*under.grass+.05*under.gravel+.03*under.kerb*(1+wet)
+      w.drag=filmDrag*w.film+.176*w.skim+under.grass*(.35+.028*speed)+under.gravel*(2.2+.085*speed)
+      loose=max(loose,under.gravel)
+    }
 
     // A repeatable, spatial profile. Long settlement undulations are
     // shared by both tracks. Shorter roughness and gutter texture differ
@@ -156,7 +165,12 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     const broad=noise(d*.122+73,l*.19)*.0053
     const grain=noise(d*.437,l*.59-123)*.00235
     const fine=noise(d*1.18+13,l*1.263)*(.0011+w.shoulder*.014)*filter
-    w.relief=move*((broad+grain+fine)*(1-.491*deck)+.00093*w.paint-
+    if(under&&(under.kerb>0||under.grass>0)){
+      // Saw-tooth kerb blocks every 80 cm, and uneven turf.
+      const saw=under.kerb*(.5+.5*Math.sin(d*7.854))*.022
+      w.bump=move*(saw*filter+under.grass*(noise(d*.61,l*.7)*.016+noise(d*1.9,l*2.1)*.008*filter)+under.gravel*noise(d*2.7,l*3.1)*.014)
+    }else w.bump=0
+    w.relief=w.bump+move*((broad+grain+fine)*(1-.491*deck)+.00093*w.paint-
       .0063*w.joint-.0012*w.shoulder+.0082*w.stud*(.44+.56*filter))
     // A pinched sidewall increases drag and loses grip before deflation.
     // Its flat spot returns once per wheel revolution, including in reverse.
@@ -197,6 +211,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
   ride.frontSplit=split(fl,fr,ride.front)
   ride.rearSplit=split(rl,rr,ride.rear)
   ride.shoulder=edge
+  ride.gravel=loose
   ride.water=water
   ride.drag=drag
   ride.pull=pull

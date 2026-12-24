@@ -3,7 +3,9 @@ import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
 import {lineup,paint} from './motor.js'
 import {NetCar} from './net-car.js'
-import {LENGTH,clamp,curve,smooth} from './route.js'
+import {onCircuit} from './venue.js'
+import {circuitPlan,circuitSteer} from './circuit-plan.js'
+import {GRID_L,LENGTH,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt}=Math
 export const difficultyNames=['Club','Pro']
@@ -49,7 +51,7 @@ class Opponent {
     this.car=lineup[this.id]
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
-    this.l=this.targetLane=this.lane=this.side*1.67
+    this.l=this.targetLane=this.lane=this.side*GRID_L
     this.d=this.before=(2-(slot>>1))*17.5
     this.time=this.delay=this.travel=this.commit=0
     this.repairs=0
@@ -66,7 +68,7 @@ class Opponent {
     this.autopilot=true
     this.manual=false
     this.reaction=driver.reaction*(level ? .52:.71)
-    this.power=min(1,driver.power+.217*level)
+    this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
     this.desired=driver.top+12.6*level
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
@@ -89,7 +91,7 @@ export function resetRace(s){
   if(s.roomGrid){roomRace(s,level);return}
   const order=[]
   s.traffic=[]
-  s.l=1.67
+  s.l=GRID_L
   for(let i=0;i<raceGrid.length;i++){
     const t=new Opponent(s,i,level)
     s.traffic.push(t)
@@ -109,7 +111,7 @@ function roomRace(s,level){
   s.traffic=[]
   for(const [slot,row] of s.roomGrid.entries()){
     if(row.me){
-      s.l=(slot%2?1:-1)*1.67
+      s.l=(slot%2?1:-1)*GRID_L
       s.d=(2-(slot>>1))*17.5
       order.push(player=entry('You',slot+1,s.carId,null,s.d,null))
       continue
@@ -168,6 +170,7 @@ function openSide(s,t,side,gap,leader){
 }
 
 function plan(s,t){
+  if(onCircuit){circuitPlan(s,t);return}
   const race=s.race,u=max(0,t.speed)
   const free=pace(t,race.difficulty)
   let target=free,side=t.side,leader=null,gap=Infinity,close=false
@@ -276,7 +279,7 @@ function navigate(t,dt){
   const want=lost?min(8.9,t.targetSpeed):t.targetSpeed
   const deficit=want-u
   const waiting=t.time<t.reaction||t.delay>0||t.wrecked
-  input.turn=clamp((t.lane-t.l)*.466-t.lat*.108,-.963,.963)
+  input.turn=onCircuit?circuitSteer(t):clamp((t.lane-t.l)*.466-t.lat*.108,-.963,.963)
   // Launch at the traction limit, then settle into each driver's own pace.
   const throttle=t.power+(1-t.power)*(1-smooth(42,104,t.d))
   input.throttle=waiting?0:clamp(.19+deficit*.364,0,throttle)
@@ -293,14 +296,14 @@ function runOff(t,dt){
   t.yaw=damp(t.yaw,0,3.6,dt)
   t.roll=damp(t.roll,0,5.2,dt)
   t.steer=damp(t.steer,0,5.2,dt)
-  if(t.d>LENGTH+68)t.active=false
+  if(t.d>LENGTH+(onCircuit?420:68))t.active=false
 }
 
 function visible(s){
   const near=s.nearby
   near.length=0
-  for(const t of s.traffic)if(t.active&&abs(t.d-s.d)<=462)near.push(t)
-  near.sort((a,b)=>abs(a.d-s.d)-abs(b.d-s.d))
+  for(const t of s.traffic)if(t.active&&abs(gapTo(t.d,s.d))<=462)near.push(t)
+  near.sort((a,b)=>abs(gapTo(a.d,s.d))-abs(gapTo(b.d,s.d)))
 }
 
 export function stepRace(s,dt){
@@ -334,7 +337,11 @@ export function stepRace(s,dt){
     for(let j=0;j<i;j++){
       const b=list[j]
       if(t.net&&b.net||b.net&&!b.solid)continue
-      if(!b.finished&&abs(t.d-b.d)<5.5)vehicleContact(b,t,false)
+      if(b.finished||abs(gapTo(t.d,b.d))>=5.5)continue
+      const laps=lapsApart(b.d,t.d)
+      t.d+=laps
+      vehicleContact(b,t,false)
+      t.d-=laps
     }
     if(t.net)continue
     barrierContact(t,false,s.rails)

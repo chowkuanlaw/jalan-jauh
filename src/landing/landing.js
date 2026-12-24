@@ -8,7 +8,7 @@ const names={
   stage:Object.fromEntries(all('[data-stage]').map(b=>[b.dataset.stage,b.firstElementChild.textContent])),
   mode:Object.fromEntries(all('[data-mode]').map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
 }
-const store='jalan-jauh-setup'
+const store='jalan-jauh-setup',SEPANG='6'
 const pick={car:'3',stage:'0',mode:'drive'}
 try{
   const saved=JSON.parse(localStorage.getItem(store))
@@ -50,11 +50,14 @@ function render(){
   $('now-stage').textContent=names.stage[stage]
   $('now-mode').textContent=names.mode[mode]
   const q=new URLSearchParams({car})
+  if(stage===SEPANG)q.set('track','sepang')
   if(mode!=='drive')q.set('mode',mode)
-  else if(stage!=='0')q.set('stage',stage)
+  else if(stage!=='0'&&stage!==SEPANG)q.set('stage',stage)
   $('play').href='/play?'+q
-  $('quick').href='/play?room=quick&car='+car
-  $('create').href='/play?room=new&car='+car
+  const circuit=stage===SEPANG,track=circuit?'&track=sepang':''
+  $('quick').href='/play?room=quick&car='+car+track
+  $('create').href='/play?room=new&car='+car+track
+  press('[data-place]','place',circuit?SEPANG:'0')
   press('.numberplate','car',car);press('[data-stage]','stage',stage);press('[data-mode]','mode',mode)
   for(const spec of all('.spec'))spec.hidden=spec.dataset.car!==car
   for(const img of all('.stand img'))img.classList.toggle('on',img.dataset.car===car)
@@ -64,6 +67,7 @@ function render(){
   $('ride-type').textContent=plates[car].type
   $('ride-paint').textContent=paintNames[tint]
   $('part-box').setAttribute('x',stage*200)
+  $('hill-map').toggleAttribute('hidden',circuit);$('lap-map').toggleAttribute('hidden',!circuit)
   $('stage-text').textContent=all('[data-stage]')[stage].dataset.text
   if(shownCar!==car){
     shownCar=car
@@ -99,21 +103,22 @@ for(const b of all('[data-paint]'))b.addEventListener('click',()=>repaint({tint:
 for(const b of all('[data-livery]'))b.addEventListener('click',()=>{const {design}=look();repaint({design:[Number(b.dataset.livery),design[1],design[2]]})})
 for(const b of all('[data-stage]'))b.addEventListener('click',()=>{
   pick.stage=b.dataset.stage
-  // Races and time trials always cover the full road.
-  if(pick.stage!=='0')pick.mode='drive'
+  // Races and time trials always cover the full road, or laps of the circuit.
+  if(pick.stage!=='0'&&pick.stage!==SEPANG)pick.mode='drive'
   render()
 })
 for(const b of all('[data-mode]'))b.addEventListener('click',()=>{
   pick.mode=b.dataset.mode
-  if(pick.mode!=='drive')pick.stage='0'
+  if(pick.mode!=='drive'&&pick.stage!==SEPANG)pick.stage='0'
   render()
   location.hash='#home'
 })
 function device(name){
-  press('.tabs button','device',name)
+  press('.tabs [data-device]','device',name)
   for(const d of all('.keys'))d.hidden=d.dataset.device!==name
 }
-for(const b of all('.tabs button'))b.addEventListener('click',()=>device(b.dataset.device))
+for(const b of all('[data-place]'))b.addEventListener('click',()=>{pick.stage=b.dataset.place;render()})
+for(const b of all('.tabs [data-device]'))b.addEventListener('click',()=>device(b.dataset.device))
 device(matchMedia('(pointer:coarse)').matches?'touch':'keys')
 const driver=$('driver')
 try{driver.value=localStorage.getItem('jalan-jauh-name')??''}catch{}

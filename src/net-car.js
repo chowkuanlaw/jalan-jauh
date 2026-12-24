@@ -1,7 +1,8 @@
 // Another driver's car in a room race. Its owner simulates it; here it is
 // steered smoothly towards the latest position that owner sent.
 import {resetChassis} from './chassis.js'
-import {LENGTH,clamp,curve} from './route.js'
+import {onCircuit} from './venue.js'
+import {GRID_L,LENGTH,clamp,curve} from './route.js'
 import {chassisOf,modelOf,lineup,garageCars,colours,paint} from './motor.js'
 import {designFor} from './livery.js'
 
@@ -17,7 +18,7 @@ export function frameOf(s,now){
 export function readFrame(a){
   if(!Array.isArray(a)||a.length!==15||!a.every(Number.isFinite))return null
   const [stamp,d,l,vel,sideVel,yaw,rot,steer,pitch,roll,heave,brake,flags,tyres,wear]=a
-  if(d<0||d>LENGTH||!range(l,6)||!range(vel,140)||!range(sideVel,120)||!range(yaw,3.143)||!range(rot,6)||!range(steer,1.4)||
+  if(d<0||d>LENGTH||!range(l,onCircuit?46:6)||!range(vel,140)||!range(sideVel,120)||!range(yaw,3.143)||!range(rot,6)||!range(steer,1.4)||
     !range(pitch,1)||!range(roll,1)||!range(heave,1)||brake<0||brake>1||!Number.isInteger(flags)||flags<0||flags>7||
     !Number.isInteger(tyres)||tyres<0||tyres>15||wear<0||wear>1)return null
   return {stamp,d,l,vel,sideVel,yaw,rot,steer,pitch,roll,heave,brake,tyres,wear,wrecked:!!(flags&1),finished:!!(flags&2),reverse:!!(flags&4)}
@@ -25,7 +26,7 @@ export function readFrame(a){
 function advance(p,dt){
   const k=curve(p.d),dx=(cos(p.yaw)*p.vel-sin(p.yaw)*p.sideVel)*dt/max(.75,1-k*p.l)
   p.d=clamp(p.d+dx,0,LENGTH)
-  p.l=clamp(p.l+(sin(p.yaw)*p.vel+cos(p.yaw)*p.sideVel)*dt,-4.7,4.7)
+  p.l=clamp(p.l+(sin(p.yaw)*p.vel+cos(p.yaw)*p.sideVel)*dt,onCircuit?-44:-4.7,onCircuit?44:4.7)
   p.yaw=wrap(p.yaw+p.rot*dt-k*dx)
 }
 export class NetCar{
@@ -43,7 +44,7 @@ export class NetCar{
     this.design=designFor(row.d)
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
-    this.l=this.side*1.67
+    this.l=this.side*(onCircuit?GRID_L:1.67)
     this.d=this.before=(2-(slot>>1))*17.5
     this.sign=1
     this.time=this.travel=this.delay=this.repairs=0
@@ -70,7 +71,7 @@ export class NetCar{
     if(!p||p.stamp<=this.last)return false
     this.last=p.stamp
     const late=clamp((now-p.stamp)/1000,0,1.2)
-    const jump=!this.target||this.age>1.6||abs(p.d-this.d)>16||abs(p.l-this.l)>4.4||this.wrecked&&!p.wrecked
+    const jump=!this.target||this.age>1.6||abs(p.d-this.d)>16||abs(p.l-this.l)>(onCircuit?9:4.4)||this.wrecked&&!p.wrecked
     if(!p.finished)advance(p,min(.3,late))
     this.target=p
     this.age=late
