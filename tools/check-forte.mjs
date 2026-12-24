@@ -1,4 +1,4 @@
-// Static checks for Rocca dell'Airone. No renderer or browser is opened.
+// Static checks for the istana on the lake. No renderer or browser is opened.
 import {readFile} from 'node:fs/promises'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -101,15 +101,15 @@ function geometry(){
 function roots(){
   const specimens=[]
   const hit=new V(),ray=new Ray(new V(),new V(0,-1,0))
-  for(let i=0;i<position.count;i++){
-    if(profile.getW(i)!==13)continue
-    for(let j=0;j<12;j++)assert.equal(profile.getW(i+j),13)
-    const base=world(i).lerp(world(i+1),.5)
-    const top=world(i+2).lerp(world(i+3),.5)
-    base.lerp(top,.071/1.071)
+  // Crossed cards of eight corners: palms (13) and broad crowns (14).
+  for(let i=0;i<position.count;i+=8){
+    while(i<position.count&&![13,14].includes(profile.getW(i)))i++
+    if(i>=position.count)break
+    for(let j=0;j<8;j++)assert.equal(profile.getW(i+j),profile.getW(i))
+    const base=world(i).lerp(world(i+1),.5),top=world(i+2).lerp(world(i+3),.5)
+    base.lerp(top,.05/1.05)
     assert(top.y>base.y+3.)
     specimens.push([source(i),base,top])
-    i+=11
   }
   for(const [name,base,top] of specimens){
     ray.origin.copy(base)
@@ -121,10 +121,10 @@ function roots(){
         highest=Math.max(highest,hit.y)
       }
     }
-    assert(nearest<.165,'Unrooted cypress in '+name+' at '+base.toArray()+' gap '+nearest)
-    assert(highest<top.y,'Buried cypress in '+name+' at '+base.toArray())
+    assert(nearest<.165,'Unrooted tree in '+name+' at '+base.toArray()+' gap '+nearest)
+    assert(highest<top.y,'Buried tree in '+name+' at '+base.toArray())
   }
-  console.log('Planted cypresses',specimens.length)
+  console.log('Planted trees',specimens.length)
 }
 
 function layers(){

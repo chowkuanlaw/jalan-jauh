@@ -52,7 +52,7 @@ function decodeSite(buffer){
 
 function finishMaterial(u,atlas,paving,foliage=false){
   return new T.ShaderMaterial({
-    name:foliage?'Stella / cypress sprays and oleander':'Stella / masonry, limewash, enamel and copper',
+    name:foliage?'Stella / coconut fronds and shrubs':'Stella / masonry, limewash, enamel and copper',
     uniforms:{...u,stella:{value:atlas},contactMap:{value:paving}},
     defines:foliage?{BOUGHS:1}:{},
     side:T.DoubleSide,
@@ -84,7 +84,7 @@ function finishMaterial(u,atlas,paving,foliage=false){
         gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
       }`,
     fragmentShader:common+`
-      uniform sampler2D stella,contactMap,schist,slate;
+      uniform sampler2D stella,contactMap,schist,slate,botany;
       uniform float damp;
       varying vec3 P,N,tint,site;
       varying vec2 repeatUV;
@@ -117,6 +117,16 @@ function finishMaterial(u,atlas,paving,foliage=false){
         vec2 uv0=st+(f*504.+4.)/2048.;
         vec4 im=textureGrad(stella,uv0,clamp(dx,-.097,.097)*.24609375,clamp(dy,-.097,.097)*.24609375);
         #ifdef BOUGHS
+        if(tile==44.){
+          // Coconut fronds share the palm leaf of the forest atlas.
+          vec4 leaf=texture2D(botany,vec2(.25,.5)+repeatUV*.25,-.5);
+          if(leaf.a<.4)discard;
+          vec3 m=safeNorm(N),W=safeNorm(cameraPosition-P);
+          float lit=surfaceLight(P,m),thin=pow(sat(dot(-W,sun)),5.);
+          vec3 c=leaf.rgb*tint*(ambientLight(m,P)+keyLight*(.24+.6*abs(dot(m,sun))+.42*thin)*mix(.2,1.,lit));
+          gl_FragColor=vec4(aerial(c,P),1.);
+          return;
+        }
         vec2 pad=min(repeatUV,vec2(1.)-repeatUV);
         if(im.a*smoothstep(.004,.072,min(pad.x,pad.y))<.361)discard;
         #endif
@@ -323,7 +333,7 @@ export async function loadStella(u,images){
   const {pivot,batches,paving}=decodeSite(data)
   atlas.name='Punta Stella';atlas.anisotropy=4
   const root=new T.Group(),near=new T.Group(),far=new T.Group(),rotor=new T.Group()
-  root.name='Belvedere di Punta Stella'
+  root.name='Rumah Api Tanjung Senja'
   root.position.copy(roadPoint(FINISH))
   root.rotation.y=-heading(FINISH)
   root.add(near,far)

@@ -37,8 +37,8 @@ window.shoot=async({bin,png,bark,crown})=>{
     gl.render(scene,cam);return gl.domElement.toDataURL('image/png').split(',')[1]
   }
   const cards=[],flat=[]
-  for(let id=0;id<5;id++)for(let k=0;k<4;k++){const [w,H]=crown[id];cards.push(shot(id,k,w,-.84,H-.84))}
+  for(let id=0;id<crown.length;id++)for(let k=0;k<4;k++){const [w,H]=crown[id];cards.push(shot(id,k,w,-.84,H-.84))}
   // Oak, maple, fir and cypress cells become meranti, ketapang, rimba, sawit.
-  for(const id of [0,1,3,4]){const H=crown[id][1];flat.push(shot(id,1,H,-.1,H-.1))}
+  if(crown.length===5)for(const id of [0,1,3,4]){const H=crown[id][1];flat.push(shot(id,1,H,-.1,H-.1))}
   return {cards,flat}
 }

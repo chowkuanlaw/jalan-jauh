@@ -1,4 +1,4 @@
-// Rocca dell'Airone. One indexed mesh, shared by the road, the mirrored
+// Istana Tasik, built by tools/istana. One indexed mesh, shared by the road, the mirrored
 // views and the lake's separate low-frequency reflection camera.
 import * as T from 'three'
 import {binary} from './asset.js'
@@ -197,20 +197,20 @@ export async function loadForte(u,images) {
   ])
   const {site,dial,geometry,ranges,uvScale}=kit
   const root=new T.Group()
-  root.name="Rocca dell'Airone"
+  root.name='Istana Tasik'
   root.position.set(site[0],0,-site[1])
   root.rotation.y=site[2]
   root.visible=false
   const hands=new T.Vector4(1,0,1,0)
   const coverage=new T.Vector3(1,1,1)
-  map.name='Rocca • masonry, shutters and planting'
+  map.name='Istana • masonry, timber and planting'
   const material=new T.ShaderMaterial({
     uniforms:{...u,forteMap:{value:map},dial:{value:new T.Vector2(...dial)},uvScale:{value:uvScale},
       hands:{value:hands},coverage:{value:coverage}},
     vertexShader:vertex,fragmentShader:common+fragment,side:T.DoubleSide
   })
   const mesh=new T.Mesh(geometry,material)
-  mesh.name='Isola / fort, terraces and harbour'
+  mesh.name='Pulau / istana, terraces and jetty'
   mesh.layers.set(6)
   mesh.layers.enable(5)
   mesh.layers.enable(1)

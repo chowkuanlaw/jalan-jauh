@@ -11,7 +11,7 @@ const TAU=Math.PI*2,{sin,cos,min,max,abs}=Math
 const mix=(a,b,t)=>a+(b-a)*t
 function rngOf(seed){let s=seed>>>0;return ()=>{s=s+0x6d2b79f5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
-class Tree{
+export class Tree{
   constructor(seed){
     this.r=rngOf(seed);this.v=[];this.i=[]
     this.u=(a,b)=>mix(a,b,this.r())
@@ -70,7 +70,7 @@ class Tree{
     }
   }
 }
-const polar=(a,e)=>new V(cos(a)*cos(e),sin(e),sin(a)*cos(e))
+export const polar=(a,e)=>new V(cos(a)*cos(e),sin(e),sin(a)*cos(e))
 const line=(a,d,L,n,bend)=>Array.from({length:n},(_,k)=>{const t=k/(n-1);return a.clone().addScaledVector(d,L*t).add(new V(0,bend*t*t*L,0))})
 
 function bole(t,H,r0,r1,lean,rings,flutes,spread,opts={}){
