@@ -78,7 +78,7 @@ export class Strada {
     this.record=false
     this.fps=0
     this.reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-    this.still=true;this.samples=0;this.saving=false
+    this.still=true;this.turning=false;this.samples=0;this.saving=false
     this.step=0
     this.last=0;this.lastDraw=0;this.autoScale=.88;this.cooldown=0
     this.resetStats()
@@ -236,7 +236,7 @@ export class Strada {
       this.autoScale=this.plan.initial
       this.cooldown=0
     }
-    const {view,scale,mirrorScale,driving}=pixelBudget(q,this.autoScale,this.still,this.prefs.dynamic)
+    const {view,scale,mirrorScale,driving}=pixelBudget(q,this.autoScale,this.still&&!this.turning,this.prefs.dynamic)
     if(g.view!==view||g.scale!==scale||g.mirrorScale!==mirrorScale||g.adaptive!==driving){
       this.workTimer?.reset()
       g.setFidelity(view,scale,mirrorScale,driving)
@@ -437,8 +437,12 @@ export class Strada {
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
     const still=!!this.menu.page&&!live||parked&&!live||this.duo.locked||this.room.locked
-    if(this.still!==still){
+    // The garage car turns at the driving resolution, then sharpens at rest.
+    const turning=still&&this.menu.turn(seconds)
+    if(turning)this.dirty=true
+    if(this.still!==still||this.turning!==turning){
       this.still=still
+      this.turning=turning
       this.dirty=true
       this.fps=0
       this.resetStats()
@@ -476,6 +480,7 @@ export class Strada {
         if(!this.hud.root.hidden)this.hud.update(s,now,0)
       }
       this.hud.expire(now)
+      if(turning&&!this.pacer.present(now,frameRates[this.prefs.frameLimit],false))return
       if(!this.dirty){
         if(this.samples<stillSamples(this.menu.page==='photo'?this.menu.orbit:null))g.refine(s,this.samples++)
         return

@@ -1,3 +1,4 @@
+import {Turntable} from '../src/orbit.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -56,4 +57,20 @@ test('A garage car keeps the handling of its chassis',()=>{
     const s=new Drive();s.select(chassisOf(i),i);s.reset(0,'drive')
     assert.equal(s.garage,i);assert.equal(s.carId,chassisOf(i))
   }
+})
+
+test('The garage car turns by itself, waits while it is held and spins in after a swap',()=>{
+  const table=new Turntable(),orbit={garage:true,azimuth:.759}
+  assert.equal(table.tick({azimuth:0},.1),false,'only garage views turn')
+  table.hold(1)
+  assert.equal(table.tick(orbit,.05),false)
+  assert.equal(orbit.azimuth,.759)
+  const run=seconds=>{const from=orbit.azimuth;let turned=0,last=from;for(let t=0;t<seconds;t+=.02){table.tick(orbit,.02);turned+=(orbit.azimuth-last+Math.PI*2)%(Math.PI*2);last=orbit.azimuth}return turned}
+  run(4)
+  const steady=run(1);assert(steady>.25&&steady<.32,steady)
+  table.enter();assert(run(1)>.9)
+  run(5);assert(run(1)<.32)
+  table.hold();assert.equal(run(2),0);assert(run(3)>0)
+  // A stalled frame must not throw the car round.
+  const before=orbit.azimuth;table.tick(orbit,9);assert(Math.abs(orbit.azimuth-before)<.1)
 })

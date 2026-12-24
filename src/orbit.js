@@ -36,6 +36,24 @@ export function orbitCamera(cam,s,carPosition,orbit){
   else if(orbit.shift)cam.setViewOffset(aspect,1,-orbit.shift*aspect*smooth(.65,1.24,aspect),0,aspect,1)
 }
 
+// The garage car on show. It turns by itself until someone takes hold of it,
+// and starts again a moment after they let go. A new car comes in on a spin.
+export class Turntable {
+  wait=0
+  speed=0
+  hold(seconds=2.5){this.wait=seconds;this.speed=0}
+  enter(){this.wait=0;this.speed=2.6}
+  // Returns true while the picture is moving.
+  tick(orbit,seconds){
+    if(!orbit?.garage)return false
+    const dt=clamp(seconds,0,.1)
+    if(this.wait>0){this.wait-=dt;return false}
+    this.speed+=(.3-this.speed)*(1-Math.exp(-dt*(this.speed>.3?2.6:1.2)))
+    orbit.azimuth=(orbit.azimuth+this.speed*dt)%(2*PI)
+    return true
+  }
+}
+
 // Gesture deltas are incremental. Dropping one touch from a pinch therefore
 // returns directly to orbit without jumping back to the original pointer.
 export class OrbitGesture {

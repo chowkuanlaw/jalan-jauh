@@ -5,7 +5,7 @@ import {raceTable,raceResult} from './classification.js'
 import {icon,brand} from './icons.js'
 import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
-import {OrbitGesture} from './orbit.js'
+import {OrbitGesture,Turntable} from './orbit.js'
 import {lookouts} from './lookouts.js'
 import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
 import {garageCars,colours} from './motor.js'
@@ -108,15 +108,17 @@ export class Menu {
       }
     })
     this.gesture=new OrbitGesture()
+    this.table=new Turntable()
     const canDrag=()=>['photo','garage','workshop'].includes(this.page)&&!this.app.saving
     this.root.addEventListener('pointerdown',e=>{
       if(!canDrag()||e.target.closest('button,.panel,.hints'))return
       if(!this.gesture.start(e.pointerId,e.clientX,e.clientY))return
       this.root.setPointerCapture(e.pointerId)
       this.root.classList.add('dragging')
+      this.table.hold()
     })
     this.root.addEventListener('pointermove',e=>{
-      if(canDrag()&&this.gesture.move(this.orbit,e.pointerId,e.clientX,e.clientY))this.app.invalidate()
+      if(canDrag()&&this.gesture.move(this.orbit,e.pointerId,e.clientX,e.clientY)){this.table.hold();this.app.invalidate()}
     })
     const release=e=>{
       if(this.gesture.end(e.pointerId))this.root.classList.remove('dragging')
@@ -128,9 +130,16 @@ export class Menu {
       this.zoom(e.deltaY*.034)
     },{passive:false})
   }
+  // Turns the car on show, while the garage is open and nobody is holding it.
+  turn(seconds){
+    if(this.page!=='garage'&&this.page!=='workshop'||this.app.reducedMotion.matches)return false
+    if(this.root.classList.contains('dragging')){this.table.hold();return false}
+    return this.table.tick(this.orbit,seconds)
+  }
   zoom(step){
     if(this.app.saving)return
     this.orbit.fov=clamp(this.orbit.fov+step,18,72)
+    this.table.hold()
     this.app.invalidate()
   }
   show(page,select=0){
@@ -148,6 +157,7 @@ export class Menu {
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
     }else if(page==='garage'||page==='workshop'){
       if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
+      this.table.hold(1)
     }else if(page==='finish'){
       this.orbit={azimuth:-.412,pitch:.176,radius:5.72,height:1.04,fov:46,shift:.186,finish:true}
     }else this.orbit={azimuth:.137,pitch:.246,radius:5.89,height:.966,fov:43,shift:.194}
@@ -451,7 +461,7 @@ export class Menu {
         this.photoIndex=(this.photoIndex+1)%photoCount
         this.orbit=photoView(this.photoIndex,s.carId,this.orbit)
         this.build()
-      }else this.orbit.azimuth=Math.cos(this.orbit.azimuth)>0?2.385:.759
+      }else{this.orbit.azimuth=Math.cos(this.orbit.azimuth)>0?2.385:.759;this.table.hold()}
       app.invalidate();return
     }
     if(name==='download'){
@@ -485,7 +495,8 @@ export class Menu {
     if(name.startsWith('car-')){
       const id=Number(name.slice(4))
       this.busy=true
-      try{await app.select(id);this.index=id;this.build()}finally{this.busy=false}
+      const swap=id!==s.garage
+      try{await app.select(id);if(swap)this.table.enter();this.index=id;this.build()}finally{this.busy=false}
       return
     }
     if(name==='factory'||name==='repaint'||name.startsWith('order-')){
