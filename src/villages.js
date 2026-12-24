@@ -413,7 +413,7 @@ function cable(block,a,b,sag,flags=false){
     block.surface(p.clone().sub(bias),q.clone().sub(bias),q.clone().add(bias),p.clone().add(bias),IRON,coal,w,.026,0,true)
   }
   if(!flags)return
-  const fabric=[cm(.227,.522,.444),cm(1,.907,.718),cm(.884,.292,.195)]
+  const fabric=[cm(.12,.22,.62),cm(1,.98,.93),cm(.86,.12,.13)]
   for(let j=0;j<21;j++){
     const k=(j+1)/22
     const a=at(k-.016),b=at(k+.016),e=at(k)

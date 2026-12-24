@@ -10,12 +10,13 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 
 - Traffic, start position, overtaking and road signs follow **left-hand driving**
 - Malaysian yellow diamond warning signs and black number plates with white characters
+- Towns rebuilt with shophouses and five-foot ways, timber stilt houses, a surau and menara, a welcome gateway, coconut palms and Malay shop signs
 - Six renamed stages: Tasik Kenyir, Hutan Belum, Kampung Muara, Lembah Bertam, Banjaran Titiwangsa and Pantai Senja
 - No snow on the mountain pass, green ranges, and km/h by default
 - A fourth car, the **Rimau Halilintar LM**, a Le Mans-style racer
 - A Merdeka livery in blue, white and red, and the Jalur Gemilang at the final lighthouse
 
-Place names are used for atmosphere. The road is fictional. The buildings and the cockpits (steering wheel on the left) are still those of the original game.
+Place names are used for atmosphere. The road is fictional. The shop names are invented. The castle, lighthouse, distant hillside villages, forest trees and the cockpits (steering wheel on the left) are still those of the original game.
 
 ## Controls
 
