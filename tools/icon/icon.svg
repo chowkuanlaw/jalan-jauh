@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The yellow of a Malaysian warning sign, a road in the shape of a J, and a car on it. -->
+  <rect width="512" height="512" fill="#ffc400"/>
+  <g transform="translate(52 -10)">
+    <path d="M336 62 C340 150 356 214 356 296 C356 412 280 470 192 470 C116 470 64 426 50 350 L160 322 C166 350 178 362 196 362 C224 362 240 340 240 296 C240 214 268 150 274 62 Z" fill="#14161a" stroke="#14161a" stroke-width="14" stroke-linejoin="round"/>
+    <path d="M106 340 C118 388 148 416 194 416 C222 416 242 409 258 397" fill="none" stroke="#fff" stroke-width="15" stroke-dasharray="42 27"/>
+    <path d="M304 178 L305 78" fill="none" stroke="#fff" stroke-width="12" stroke-dasharray="38 24"/>
+    <g transform="translate(299 268) rotate(-1)">
+      <rect x="-42" y="-42" width="12" height="28" rx="5" fill="#fff"/><rect x="30" y="-42" width="12" height="28" rx="5" fill="#fff"/>
+      <rect x="-42" y="22" width="12" height="30" rx="5" fill="#fff"/><rect x="30" y="22" width="12" height="30" rx="5" fill="#fff"/>
+      <path d="M-22 -66 Q0 -76 22 -66 Q35 -50 35 -20 V52 Q35 66 20 66 H-20 Q-35 66 -35 52 V-20 Q-35 -50 -22 -66Z" fill="#e8291c"/>
+      <path d="M-23 -16 Q0 -30 23 -16 L18 6 H-18Z" fill="#14161a"/><path d="M-18 36 H18 L22 50 H-22Z" fill="#14161a"/>
+    </g>
+  </g>
+</svg>
