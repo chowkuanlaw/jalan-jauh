@@ -4,7 +4,7 @@ import {Feedback} from './feedback.js'
 
 const commands={
   Escape:'pause',KeyP:'photo',KeyH:'hud',KeyC:'camera',KeyV:'pilot',
-  KeyM:'sound',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift'
+  KeyM:'sound',KeyT:'mic',KeyN:'next',KeyF:'full',KeyR:'recover',KeyX:'upshift',KeyZ:'downshift'
 }
 const directions={
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'throttle',ArrowDown:'brake',
@@ -33,7 +33,8 @@ export class Input {
       if(!(directions[code]||commands[code]||menuKeys.has(code)&&app.menu.page))return
       e.preventDefault()
       if(!e.repeat)unlock()
-      if(app.menu.page){
+      if(code==='KeyT'&&app.room.voice.on){if(!e.repeat)app.toggleMic()}
+      else if(app.menu.page){
         if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
       }else if(directions[code]){
         this.keys.add(code)

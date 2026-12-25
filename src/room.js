@@ -2,6 +2,7 @@
 // its host: they choose the weather, start the race and simulate any computer
 // cars. Everyone simulates their own car and shares its position.
 import {Wire,isLocal} from './wire.js'
+import {Voice} from './voice.js'
 import {frameOf,cleanName,readDriver} from './net-car.js'
 import {garageCars,colours} from './motor.js'
 import {countText,showCount} from './countdown.js'
@@ -37,6 +38,7 @@ export class Room{
     this.online=!staging&&/^https?:$/.test(location.protocol)
     this.id=random(10,'abcdefghijkmnpqrstuvwxyz23456789')
     this.peers=new Map()
+    this.voice=new Voice(this)
     this.open=new Map()
     this.code='';this.host=false;this.phase='idle';this.notice='';this.ready=false
     this.offset=0;this.best=Infinity
@@ -54,7 +56,7 @@ export class Room{
     return {id:this.id,n:this.name||'Driver',g:s.garage,p:p.paints[s.garage],d:p.designs[s.garage]}
   }
   hello(){
-    return {ev:'hi',...this.me(),t:this.joined,rd:this.ready?1:0,h:this.host?1:0,on:this.racing||this.locked?1:0,set:this.host?this.setup:undefined}
+    return {ev:'hi',...this.me(),t:this.joined,rd:this.ready?1:0,h:this.host?1:0,v:this.voice.on?1:0,on:this.racing||this.locked?1:0,set:this.host?this.setup:undefined}
   }
   say(m){this.wire?.send({...m,id:this.id})}
   // ---- finding rooms
@@ -139,6 +141,7 @@ export class Room{
   }
   leave(reason){
     if(!this.active)return
+    this.voice.leave(true)
     this.say({ev:'bye',h:this.host?1:0})
     this.list(true)
     clearInterval(this.timer)
@@ -185,6 +188,7 @@ export class Room{
     const p=this.peers.get(id)
     if(!p)return
     this.peers.delete(id)
+    this.voice.sync()
     if(this.app.menu.page!=='lobby')this.app.hud.toast(p.n+' left',2)
     // Nobody waits for a driver who has gone.
     const row=this.cars&&this.app.state.race?.order.find(r=>r.car&&r.car===this.cars.get(id))
@@ -209,7 +213,8 @@ export class Room{
         else this.app.audio.cue('tap')
         this.list()
       }
-      Object.assign(p,d,{rd:!!m.rd,on:!!m.on,t:Number(m.t)||0,seen:Date.now(),h:m.id===this.hostId})
+      Object.assign(p,d,{rd:!!m.rd,on:!!m.on,v:!!m.v,t:Number(m.t)||0,seen:Date.now(),h:m.id===this.hostId})
+      this.voice.sync()
       if(m.id===this.hostId&&m.set)this.adopt(m.set)
       this.refresh()
       return
@@ -224,6 +229,7 @@ export class Room{
       if(trip>=0&&trip<this.best+8){this.best=Math.min(this.best,trip);this.offset=m.w+trip/2-Date.now()}
       return
     }
+    if(m.ev==='vc'){if(p?.v)this.voice.signal(m);return}
     if(m.ev==='start'&&boss){this.lineUp(m);return}
     if(m.ev==='st'&&(this.racing||this.locked)){
       this.cars?.get(m.id)?.receive(m.q,this.clock)
@@ -365,6 +371,7 @@ export class Room{
       let tag=box.querySelector('[data-id="'+id+'"]')
       if(!tag){tag=document.createElement('span');tag.dataset.id=id;tag.textContent=t.name;tag.style.setProperty('--paint',colours[t.tint][1]);box.append(tag)}
       seen.add(tag)
+      tag.classList.toggle('talk',this.voice.talking.has(id))
       tag.style.transform='translate('+((v.x*.5+.5)*w).toFixed(1)+'px,'+((.5-v.y*.5)*h).toFixed(1)+'px) translate(-50%,-100%)'
     }
     for(const tag of [...box.children])if(!seen.has(tag))tag.remove()
@@ -374,7 +381,7 @@ export class Room{
     const menu=this.app.menu
     if(!menu||menu.page!=='lobby')return
     const key=JSON.stringify([this.code,this.phase,this.notice,this.work,this.ready,this.setup,this.app.state.garage,
-      [...this.peers.values()].map(p=>[p.id,p.n,p.g,p.p,p.rd,p.h,p.on]),this.active?0:this.rooms().map(r=>[r.code,r.name,r.count,r.on]),this.auto?1:0])
+      [...this.peers.values()].map(p=>[p.id,p.n,p.g,p.p,p.rd,p.h,p.on,p.v]),this.voice.on,this.voice.muted,this.voice.deaf,this.voice.radio,this.voice.busy,this.active?0:this.rooms().map(r=>[r.code,r.name,r.count,r.on]),this.auto?1:0])
     if(!force&&key===this.shown)return
     this.shown=key
     const focus=document.activeElement?.id,typed={pilotName:$('pilotName')?.value,driveCode:$('driveCode')?.value}
@@ -397,16 +404,17 @@ export class Room{
         row('join','Join with code','duoKey')+
         '<span class="driveTag roomGap">Open rooms</span>'+(list.length?list.map(r=>row('open-'+r.code,safe(r.name)+'’s room, '+trackNames[r.track],r.track?'chequers':'road',r.on?'Racing':r.count+' / '+SEATS)).join(''):note('No open rooms right now. Create one and other drivers will see it here.'))+'</div>'
     }
-    const s=this.setup,you={...this.me(),rd:this.ready,h:this.host,you:true}
+    const s=this.setup,you={...this.me(),v:this.voice.on,rd:this.ready,h:this.host,you:true}
     const people=[you,...this.peers.values()].sort((a,b)=>b.h-a.h||(a.t||0)-(b.t||0))
     const choose=(id,label,value,art)=>row(id,label,art,icon('left',14)+value+icon('arrow',14))
     const busy=this.phase==='lobby'&&!this.host&&[...this.peers.values()].some(p=>p.h&&p.on)
     return '<div class="stack lobbyBody">'+say+
       '<div class="inviteBlock"><div><span class="driveTag">Room code</span><strong class="roomCode big">'+this.code+'</strong></div></div>'+
       row('copy','Copy invite link','duoCopy')+(navigator.share?row('share','Share invite','duoShare'):'')+
-      '<ul class="roster">'+people.map(p=>'<li><i style="--paint:'+colours[p.p][1]+'"></i><b>'+safe(p.n)+(p.you?' (you)':'')+'</b><span>'+garageCars[p.g].name+'</span><em class="'+(p.h||p.rd?'on':'')+'">'+(p.h?'Host':p.on?'Racing':p.rd?'Ready':'Not ready')+'</em></li>').join('')+'</ul>'+
+      '<ul class="roster">'+people.map(p=>'<li data-id="'+p.id+'"><i style="--paint:'+colours[p.p][1]+'"></i><b>'+safe(p.n)+(p.you?' (you)':'')+(p.v?'<span class="onVoice" title="On voice chat">'+icon('mic',15)+'</span>':'')+'</b><span>'+garageCars[p.g].name+'</span><em class="'+(p.h||p.rd?'on':'')+'">'+(p.h?'Host':p.on?'Racing':p.rd?'Ready':'Not ready')+'</em></li>').join('')+'</ul>'+
       (this.host?row('start',this.humans>1||!s.ai?'Start race':'Start race with computer cars','chequers','',true):
         busy?note('A race is on. You join the next one.'):row('ready',this.ready?'Ready. Waiting for the host':'I’m ready','check','',!this.ready))+
+      this.voiceMarkup()+
       (this.auto?note('The race starts by itself in a few seconds.'):'')+
       choose('car','My car',garageCars[this.app.state.garage].name,'car')+choose('paint','Colour',colours[you.p][0],'tune')+
       (this.host&&onCircuit?choose('laps','Laps',lapChoices[s.laps],'road'):'')+(this.host?choose('weather','Weather',weatherNames[s.weather],'sun')+choose('sky','Lighting',skies[s.sky],'sun')+
@@ -415,7 +423,37 @@ export class Room{
         note(weatherNames[s.weather]+' weather, '+skies[s.sky].toLowerCase()+' light. The host sets these.'))+
       row('leave','Leave room','close')+'</div>'
   }
+  voiceMarkup(){
+    const v=this.voice,n=v.others
+    if(v.busy)return note('Allow the microphone when your browser asks.')
+    if(!v.on)return row('voice','Join voice chat','mic',n?n+' on voice':'')+note('Voice goes straight between drivers and is not recorded. The others on the call can see your network address.')
+    const b=(action,label,value,on)=>'<button data-action="room-'+action+'" class="row'+(on?'':' off')+'">'+label+(value?'<b>'+value+'</b>':'')+'</button>'
+    return '<div class="voiceRow" role="group" aria-label="Voice chat">'+b('mic','Microphone',v.muted?'Muted':'On',!v.muted)+b('speaker','Voices',v.deaf?'Off':'On',!v.deaf)+
+      b('radio','Pit radio sound',v.radio?'On':'Off',v.radio)+b('hangup','Leave voice','',true)+'</div>'
+  }
+  // The voice rows also sit in the pause menu.
+  async voiceAct(name){
+    const v=this.voice,menu=this.app.menu
+    if(name==='voice'){
+      const done=v.join()
+      this.refresh(true)
+      const problem=await done
+      if(!this.active)return
+      this.notice=problem
+      if(menu.page!=='lobby'&&menu.page)menu.build()
+      if(!problem)this.app.audio.cue('confirm')
+      else if(menu.page!=='lobby')this.app.hud.toast(problem,6)
+    }
+    if(name==='mic')v.mute()
+    if(name==='speaker')v.silence()
+    if(name==='radio')v.setRadio()
+    if(name==='hangup')v.leave()
+    if(menu.page==='lobby')this.refresh(true)
+    else if(menu.page)menu.build()
+    v.paint()
+  }
   bind(){
+    this.voice.paint()
     const code=$('driveCode'),name=$('pilotName')
     for(const el of [code,name])el?.addEventListener('keydown',e=>{
       e.stopPropagation()
@@ -427,6 +465,11 @@ export class Room{
   }
   async act(name,step=1){
     const a=this.app
+    if(['voice','mic','speaker','radio','hangup'].includes(name)){
+      if(!this.active)return
+      a.audio.cue('tap');this.notice=''
+      return this.voiceAct(name)
+    }
     if(this.work||this.locked)return
     a.audio.cue('tap')
     this.notice=''

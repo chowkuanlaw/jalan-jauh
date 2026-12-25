@@ -15,6 +15,7 @@ const paths={
   resume:'<path d="M6 3.5v17L20 12z"/>',
   restart:'<path d="M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6"/>',
   photo:'<path d="M9 4h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3z"/><circle cx="12" cy="13" r="4.3"/>',
+  mic:'<rect x="8.7" y="2.5" width="6.6" height="11.5" rx="3.3"/><path d="M5 11.2a7 7 0 0 0 14 0M12 18.2v3.3m-3.4 0h6.8"/><path class="slash" d="M4 3.5 20 20.5"/>',
   volume:'<path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
   muted:'<path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/>',
   settings:'<path d="M10 2h4l.6 2.7 2 .8 2.4-1.3 2 3.2-1.9 1.9.4 1.7L22 12v3.2l-2.8.5-.9 1.7 1.1 2.3-3.1 1.9-1.8-2-2 .4-1 2H8l-.4-2.6-1.4-1L4 19.5l-2-3.1L4 15l-.3-2-2.4-1 .6-3.5 2.6-.3.9-1.6-.9-2.2L7.6 3l1.5 1.2z" transform="translate(.25,0) scale(.98)"/><circle cx="12" cy="12" r="3.7"/>',

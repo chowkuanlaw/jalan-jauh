@@ -293,10 +293,16 @@ export class AudioDirector{
     move(this.body.gain,inside?2.36:0,t,.064)
     move(this.glass.gain,inside?-8.1:0,t,.064)
   }
+  // Quieter while another driver talks on voice chat.
+  quieten(on){
+    if(this.quiet===on)return
+    this.quiet=on
+    if(this.ac)move(this.mix.gain,this.prefs.muted?0:on?.36:.804,this.ac.currentTime,on?.06:.35)
+  }
   apply(){
     if(!this.ac)return
     const t=this.ac.currentTime,p=this.prefs
-    move(this.mix.gain,p.muted?0:.804,t,.032)
+    move(this.mix.gain,p.muted?0:this.quiet?.36:.804,t,.032)
     move(this.fx.gain,(this.pause?0:1.04)*p.sfx,t,.027)
     move(this.score.gain,p.music*(this.pause?.543:.492),t,.183)
     move(this.menu.gain,p.sfx*.691,t,.025)

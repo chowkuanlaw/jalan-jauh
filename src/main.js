@@ -335,6 +335,14 @@ export class Strada {
     if(this.room.active)this.room.say({ev:'bye',h:this.room.host?1:0})
     location.assign('./')
   }
+  toggleMic(){
+    const v=this.room.voice
+    if(!v.on)return
+    v.mute()
+    this.audio.cue('tap')
+    if(this.menu.page)this.menu.build()
+    else this.hud.toast(v.muted?'Microphone muted':'Microphone on',1.5)
+  }
   action(name){
     if(!this.ready||this.menu.page)return
     const s=this.state,p=this.prefs
@@ -347,6 +355,7 @@ export class Strada {
       this.menu.go('home')
       return
     }
+    if(name==='mic')this.toggleMic()
     if(name==='sound'){
       p.muted=!p.muted
       this.applyPrefs()

@@ -38,6 +38,7 @@ Place names are used for atmosphere. The road is fictional. The shop names are i
 | V | Cruise |
 | R | Repair |
 | P | Photo mode |
+| T | Voice chat microphone |
 | Esc | Menu, including the garage |
 
 Gamepads and touch screens work too.
@@ -60,6 +61,8 @@ npm test         # 411 checks
 Up to six drivers race the full 24 km in one room. Choose **Multiplayer** on the first page or in the game menu, then use Quick match, make a room and share its code or link, or type a friend's code. Computer cars fill the empty places if the host wants them.
 
 Rooms use [Supabase Realtime](https://supabase.com/docs/guides/realtime) broadcast messages. No database table is read or written. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the public browser key) in the Vercel project and redeploy. To try rooms without a server, open two tabs of one browser with `#local` at the end of the address.
+
+**Voice chat:** choose **Join voice chat** in the room or the pause menu. The sound goes directly between drivers (WebRTC) and is never recorded, and the others on the call can see your network address, as with any direct call. The pit radio effect can be turned off. `T` or the microphone button mutes you. Some strict mobile networks block direct calls; adding a TURN relay (`TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` in Vercel) covers those.
 
 ## Credits
 

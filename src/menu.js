@@ -224,7 +224,7 @@ export class Menu {
     const home=b('home','Main menu')
     this.headShown=this.resultHead()
     this.root.innerHTML='<div class="resultPage"><div class="resultHead">'+this.headShown+'</div><div class="resultActions">'+
-      (!room?b('restartNow','Race again')+times+b('photo','Photo mode')+home:over?b('room-back','Back to the room')+times+home:times+b('room-leave','Leave the room'))+'</div></div>'
+      (!room?b('restartNow','Race again')+times+b('photo','Photo mode')+home:over?b('room-back','Back to the room')+times+home:times+b('room-leave','Leave the room'))+(room&&this.app.room.voice.on?b('room-mic',this.app.room.voice.muted?'Unmute mic':'Mute mic'):'')+'</div></div>'
     this.items=Array.from(this.root.querySelectorAll('.row'))
     this.highlight(Math.min(this.index,this.items.length-1),false,false)
   }
@@ -258,6 +258,7 @@ export class Menu {
           row('exitPair','End private drive','close')+row('home','Main menu','home')+'</nav>'
       }
       if(this.app.room.active)body='<nav>'+row('resume','Resume','resume')+row('standings','Standings','chequers',s.race?s.race.place+' / '+s.race.total:'')+
+        (this.app.room.voice.on?row('room-mic',this.app.room.voice.muted?'Unmute microphone':'Mute microphone','mic')+row('room-speaker',this.app.room.voice.deaf?'Turn voices on':'Turn voices off',this.app.room.voice.deaf?'muted':'volume'):row('room-voice','Join voice chat','mic',this.app.room.voice.others?this.app.room.voice.others+' on voice':''))+
         row('settings','Settings','tune')+row('controls','Controls','controls')+row('room-leave','Leave room','close')+row('home','Main menu','home')+'</nav>'
       footer=hints(['select','Select','Enter'],['resume','Resume','Esc'])
       if(matchMedia('(pointer:coarse)').matches){
@@ -277,7 +278,7 @@ export class Menu {
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Fullscreen',['F']],['Pause',['Esc']]]
+      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Voice chat microphone',['T']],['Fullscreen',['F']],['Pause',['Esc']]]
       body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0

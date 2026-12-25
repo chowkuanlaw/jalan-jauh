@@ -7,9 +7,13 @@ async function realtime(){
   config??=fetch('/api/config',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
   const c=await config
   if(!c?.url||!c?.key){config=null;throw Error('setup')}
+  turn=c.turn
   const {RealtimeClient}=await import('@supabase/realtime-js')
   return client=new RealtimeClient(c.url.replace(/\/$/,'')+'/realtime/v1',{params:{apikey:c.key,eventsPerSecond:20}})
 }
+// An optional relay for voice chat, for networks that block direct lines.
+let turn
+export const relay=()=>turn
 export const isLocal=()=>/(^#|&)local\b/.test(location.hash)
 
 export class Wire{

@@ -90,3 +90,18 @@ test('Room codes survive spaces, case and a pasted link',()=>{
   assert.equal(roomCode('https://jalan-jauh.vercel.app/play?room=UMJ7V'),'UMJ7V')
   for(const bad of ['','ABC','AB1DE','AB0DE'])assert.equal(roomCode(bad),'')
 })
+test('Voice signals only connect drivers who are on the call',async()=>{
+  const {Voice,caller,micError}=await import('../src/voice.js')
+  assert(caller('a','b')&&!caller('b','a'))
+  assert.match(micError('NotAllowedError',true),/iPhone/)
+  const calls=[],v=new Voice({id:'a',peers:new Map([['b',{v:true}],['c',{v:false}],['0',{v:true}]])})
+  v.call=id=>calls.push(id)
+  v.sync();assert.deepEqual(calls,[])
+  v.on=true;v.sync();assert.deepEqual(calls,['b'])
+  // A message for somebody else, or a broken one, changes nothing.
+  await v.signal({id:'b',to:'z',s:'x',k:'o',d:{type:'offer'}})
+  await v.signal({id:'b',to:'a',s:'x',k:'o',d:null})
+  assert.equal(v.lines.size,0)
+  for(let i=0;i<60;i++)await v.signal({id:'b',to:'a',s:'x',k:'i',d:{candidate:''}})
+  assert.equal(v.early.get('b').length,40)
+})
