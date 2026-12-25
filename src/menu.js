@@ -1,7 +1,9 @@
 import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
 import {qualityNames} from './fidelity.js'
 import {difficultyNames} from './race.js'
-import {raceTable,raceResult} from './classification.js'
+import {raceTable,raceResult,finalTable} from './classification.js'
+import {raceOver} from './race.js'
+import {ordinals} from './finish.js'
 import {icon,brand} from './icons.js'
 import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
@@ -154,7 +156,7 @@ export class Menu {
     this.root.hidden=false
     $('hud').hidden=true
     const narrow=['pause','photo'].includes(page)
-    this.root.className=page+(narrow?'':' wide')
+    this.root.className=page==='finish'&&this.app.state.competing?'result':page+(narrow?'':' wide')
     if(page==='photo'){
       this.photoIndex=this.app.prefs.camera===4?interiorFirst:0
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
@@ -162,7 +164,8 @@ export class Menu {
       if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
       this.table.hold(1)
     }else if(page==='finish'){
-      this.orbit={azimuth:-.412,pitch:.176,radius:5.72,height:1.04,fov:46,shift:.186,finish:true}
+      this.orbit=this.app.state.competing?{azimuth:-2.55,pitch:.07,radius:9.5,height:1.1,fov:50,shift:.23,finish:true}:
+        {azimuth:-.412,pitch:.176,radius:5.72,height:1.04,fov:46,shift:.186,finish:true}
     }else this.orbit={azimuth:.137,pitch:.246,radius:5.89,height:.966,fov:43,shift:.194}
     this.build()
     this.app.invalidate()
@@ -174,7 +177,7 @@ export class Menu {
   back(){
     if(!this.page)return
     if(this.app.room.locked)return
-    if(this.app.room.phase==='race'&&this.page==='finish'){this.app.room.back();return}
+    if(this.app.room.phase==='race'&&this.page==='finish'){if(raceOver(this.app.state))this.app.room.back();return}
     if(this.app.room.active&&this.page==='lobby'){this.go('home');return}
     if(this.page==='duoFinish'){this.app.duo.disconnect();return}
     if(this.history.length){
@@ -193,7 +196,40 @@ export class Menu {
     $('hud').hidden=this.app.hideHud
     this.app.invalidate()
   }
+  // The final screen. Everything above the buttons refreshes as cars come in.
+  resultHead(){
+    const {state:s,prefs:p}=this.app,r=s.race,out=r.player.out,room=this.app.room.active
+    const words=['Winner','Second place','Third place','Fourth place','Fifth place','Sixth place']
+    const facts=out?[]:[['Your time',timeStr(s.timing)],r.place>1?['Behind the winner','+'+r.leaderGapTime.toFixed(3)]:['Cars beaten',String(r.total-1)],
+      onCircuit?['Best lap',timeStr(Math.min(...s.sectorTimes))]:['Top speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]]
+    const people=r.order.filter(o=>o.player||o.car.net&&!o.car.owner.startsWith('ai')).length
+    return '<p class="resultWhere">'+(onCircuit?circuitName+', '+laps+' laps':finishName+', '+(24*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km'))+', '+
+        (r.room?people+(people>1?' players':' player')+(r.total>people?' and '+(r.total-people)+' computer cars':''):r.total+' cars')+'</p>'+
+      '<div class="resultTop"><strong class="resultPlace'+(out?' out':'')+'">'+(out?'Out':r.place+'<i>'+ordinals[r.place-1]+'</i>')+'</strong><div><h1>'+(out?'Did not finish':words[r.place-1])+'</h1>'+
+        '<dl>'+facts.map(f=>'<div><dt>'+f[0]+'</dt><dd>'+f[1]+'</dd></div>').join('')+'</dl></div></div>'+
+      finalTable(s,p,r.room)+
+      '<p class="resultNote" role="status">'+(room&&this.app.room.notice?this.app.room.notice:!raceOver(s)?'Positions fill in as each car crosses the line.':r.order.some(o=>o.out)?'The race is over.':'Everyone has finished.')+'</p>'
+  }
+  refreshResult(){
+    if(this.page!=='finish'||!this.app.state.competing)return
+    const over=raceOver(this.app.state),head=this.root.querySelector('.resultHead')
+    if(!head||over!==this.settled){this.build();return}
+    const html=this.resultHead()
+    if(html!==this.headShown){this.headShown=html;head.innerHTML=html}
+  }
+  buildResult(){
+    const room=this.app.room.active,over=this.settled=raceOver(this.app.state)
+    const b=(action,label)=>'<button class="row" data-action="'+action+'">'+label+'</button>'
+    const times=b('splits',onCircuit?'Lap times':'Sector times')
+    const home=b('home','Main menu')
+    this.headShown=this.resultHead()
+    this.root.innerHTML='<div class="resultPage"><div class="resultHead">'+this.headShown+'</div><div class="resultActions">'+
+      (!room?b('restartNow','Race again')+times+b('photo','Photo mode')+home:over?b('room-back','Back to the room')+times+home:times+b('room-leave','Leave the room'))+'</div></div>'
+    this.items=Array.from(this.root.querySelectorAll('.row'))
+    this.highlight(Math.min(this.index,this.items.length-1),false,false)
+  }
   build(){
+    if(this.page==='finish'&&this.app.state.competing){this.buildResult();return}
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
     const labelsMap={home:'Main menu',lobby:'Multiplayer',duoFinish:'Tanjung Senja',venue:'Change track',exitPair:'End drive?',pause:'Pause',race:onCircuit?'Race':'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:onCircuit?circuitName:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:onCircuit?'Lap times':'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
@@ -332,14 +368,7 @@ export class Menu {
         this.app.sectors.table(s,this.app.trial,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
-    if(this.page==='finish'&&s.competing){
-      const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
-      labelsMap.finish=h
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+(onCircuit?where:finishName+' &nbsp; / &nbsp; '+km(24))+'</div>'+
-        '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
-        raceTable(s,p)+(this.app.room.active?row('room-back','Back to the room','duo')+times+row('home','Main menu','home')+'</div>':row('restartNow','Race again','restart')+times+row('freeNow',onCircuit?'Practice laps':'Free drive','road')+row('photo','Photo mode','photo')+row('home','Main menu','home')+'</div>')
-      footer=hints(['select','Select','Enter'])
-    }else if(this.page==='finish'){
+    if(this.page==='finish'){
       body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+(onCircuit?circuitName:finishName)+'</div>'+
         stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
         row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow',onCircuit?'Practice laps':'Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route',onCircuit?'Track map':'Route map','pin'))+row('home','Main menu','home')+'</div>'
@@ -445,6 +474,7 @@ export class Menu {
       else if(this.page==='settings'||this.page==='workshop'&&this.items[this.index]?.dataset.action!=='factory')this.act('select',right?1:-1)
       else if(this.page==='trial')this.act('set-rival',right?1:-1)
       else if(this.page==='race')this.act('set-difficulty',right?1:-1)
+      else if(this.page==='finish'&&s.competing)this.highlight(this.index+(right?1:-1))
       return
     }
     if((name==='repairDrive'||name==='pilotDrive')&&this.page==='pause'){

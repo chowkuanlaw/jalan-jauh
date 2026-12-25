@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Drive,TICK} from '../src/drive.js'
 import {NetCar,frameOf,readFrame,readDriver,cleanName} from '../src/net-car.js'
-import {raceAfterFinish} from '../src/race.js'
+import {raceAfterFinish,raceOver,CLOSING} from '../src/race.js'
 import {roomCode} from '../src/room.js'
 import {LENGTH} from '../src/route.js'
 
@@ -69,6 +69,21 @@ test('The race carries on for the others after this player finishes',()=>{
   assert.equal(s.race.player.finishTime,mine)
   assert.equal(s.runTime,mine)
   assert(s.traffic[0].finishTime>mine)
+})
+test('A room race closes two minutes after the winner, but takes a late message',()=>{
+  const s=room([row('ai0',{ai:true,drive:true}),row('b'),row('me',{me:true})]),[ai,b]=s.traffic,r=s.race
+  const pick=t=>r.order.find(o=>o.car===t)
+  pick(ai).finishTime=ai.finishTime=300;ai.finished=true
+  r.elapsed=300+CLOSING-.05
+  s.tick({throttle:0,turn:0,brake:1,hand:0},TICK)
+  assert(!s.finished&&!r.player.out)
+  for(let i=0;i<20;i++)s.tick({throttle:0,turn:0,brake:1,hand:0},TICK)
+  assert(s.finished&&r.player.out)
+  assert.equal(r.player.finishTime,null)
+  assert(!pick(b).out&&!raceOver(s))
+  for(let i=0;i<600;i++)raceAfterFinish(s,TICK)
+  assert(pick(b).out&&raceOver(s))
+  assert.equal(r.order[0].car,ai)
 })
 test('Room codes survive spaces, case and a pasted link',()=>{
   assert.equal(roomCode(' ab 2de '),'AB2DE')

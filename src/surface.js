@@ -164,12 +164,12 @@ void main(){
     if(d>23995.&&d<24005.){
       // A three-rank chequer, filtered analytically down to the horizon.
       float linesAA=max(fw,spanAA);
-      float sx=sin((coord.x+.1725)*9.106065);
-      float sy=cos((d-24000.)*9.106065);
+      float sx=sin(coord.x*5.0671);
+      float sy=sin((d-24000.)*5.0671);
       float aa=clamp(linesAA*6.28,.026,.99);
       float blocks=.5+.5*clamp(sx/aa,-1.,1.)*clamp(sy/aa,-1.,1.)*(1.-smoothstep(.072,.325,linesAA));
       vec3 flag=mix(vec3(.066,.065,.071),vec3(.895,.882,.804),blocks);
-      base=mix(base,flag+grain*.19,cover*(1.-smoothstep(.509-.54*spanAA,.526+.54*spanAA,split)));
+      base=mix(base,flag+grain*.19,cover*(1.-smoothstep(1.24-.54*spanAA,1.26+.54*spanAA,split)));
     }else{
       float center=1.-smoothstep(.079-.52*spanAA,.099+.52*spanAA,split);
       float brass=1.-smoothstep(.024-.48*spanAA,.033+.48*spanAA,abs(split-.191));

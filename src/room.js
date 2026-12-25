@@ -5,7 +5,7 @@ import {Wire,isLocal} from './wire.js'
 import {frameOf,cleanName,readDriver} from './net-car.js'
 import {garageCars,colours} from './motor.js'
 import {countText,showCount} from './countdown.js'
-import {raceGrid,grandPrixRivals,difficultyNames,raceAfterFinish} from './race.js'
+import {raceGrid,grandPrixRivals,difficultyNames,raceAfterFinish,raceOver,retire} from './race.js'
 import {weatherNames} from './climate.js'
 import {onCircuit,lapChoices,trackNames,trackQuery} from './venue.js'
 import {LENGTH,clamp,gapTo,roadPoint} from './route.js'
@@ -150,7 +150,11 @@ export class Room{
     this.tags(false)
     try{history.replaceState(null,'',location.pathname+trackQuery()+(isLocal()?'#local':''))}catch{}
     const a=this.app
-    if(running){
+    if(running&&reason&&a.state.finished&&a.state.race){
+      // The result stays up. Cars that were still out can no longer finish.
+      for(const r of a.state.race.order)retire(r)
+      if(a.menu.page==='finish')a.menu.build()
+    }else if(running){
       a.restart(Math.min(a.state.d,LENGTH-100),'drive')
       if(reason)a.hud.toast(this.notice,4)
     }else a.applyPrefs()
@@ -182,6 +186,9 @@ export class Room{
     if(!p)return
     this.peers.delete(id)
     if(this.app.menu.page!=='lobby')this.app.hud.toast(p.n+' left',2)
+    // Nobody waits for a driver who has gone.
+    const row=this.cars&&this.app.state.race?.order.find(r=>r.car&&r.car===this.cars.get(id))
+    if(row)retire(row)
     if(id===this.hostId)this.leave('gone')
     else{this.list();this.settle();this.refresh()}
   }
@@ -302,7 +309,7 @@ export class Room{
     if(!this.racing)return
     if(s.finished){
       for(let t=Math.min(.1,seconds);t>1e-4;t-=1/60)raceAfterFinish(s,Math.min(t,1/60))
-      if(!this.sent){this.sent=true;this.finals.set(this.id,s.race.player.finishTime);this.settle()}
+      if(!this.sent&&s.race.player.finishTime!=null){this.sent=true;this.finals.set(this.id,s.race.player.finishTime);this.settle()}
       const mark=s.race.order.map(r=>r.finishTime==null?'':r.grid).join()
       if(mark!==this.mark){this.mark=mark;this.settle()}
     }
@@ -323,15 +330,16 @@ export class Room{
     if(!this.racing&&this.phase!=='done'||!Number.isFinite(time)||time<60||time>36000)return
     const t=this.cars?.get(id)
     if(!t?.net||t.finishTime!=null)return
-    t.finishTime=time;t.finished=true;t.active=false
+    t.finishTime=time;t.finished=true
+    if(t.d<LENGTH-60)t.active=false
     const entry=this.app.state.race?.order.find(r=>r.car===t)
-    if(entry)entry.finishTime=time
+    if(entry){entry.finishTime=time;entry.out=false}
     this.finals.set(id,time)
     this.settle()
   }
   settle(){
     const a=this.app
-    if(this.racing&&a.state.finished&&a.menu.page==='finish'){raceAfterFinish(a.state,0);a.menu.build()}
+    if(this.racing&&a.state.finished){raceAfterFinish(a.state,0);a.menu.refreshResult()}
   }
   back(){
     // To the room again, ready for another race.

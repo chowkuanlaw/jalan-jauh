@@ -69,7 +69,7 @@ export class NetCar{
   event(){}
   receive(data,now){
     const p=readFrame(data)
-    if(!p||p.stamp<=this.last)return false
+    if(!p||p.stamp<=this.last||this.finished)return false
     this.last=p.stamp
     const late=clamp((now-p.stamp)/1000,0,1.2)
     const jump=!this.target||this.age>1.6||abs(p.d-this.d)>16||abs(p.l-this.l)>(onCircuit?9:4.4)||this.wrecked&&!p.wrecked

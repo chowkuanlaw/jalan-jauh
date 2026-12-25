@@ -259,7 +259,7 @@ export class Drive {
       suspension(this,h)
       if(this.competing){
         scoreRace(this,before,h)
-        if(this.race.player.finishTime!=null)break
+        if(this.race.player.finishTime!=null||this.race.player.out)break
       }
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
@@ -277,6 +277,9 @@ export class Drive {
       if(this.d>=LENGTH){
         this.finished=true
         this.autopilot=false
+        // A race car rolls on past the line. A slower speed than the last
+        // one driven suits the trackside view.
+        this.rollOut=this.competing?{speed:clamp(this.vel*.42,6,30),length:42,time:0}:null
         this.vel=this.lat=this.sideVel=this.rot=0
         this.throttle=0
         this.brake=this.brakeLight=1
@@ -284,6 +287,15 @@ export class Drive {
         this.gear=1
         this.event('finish')
       }else this.event('split',split)
+    }
+    // The race closed before this car got home.
+    if(!this.finished&&this.competing&&this.race.player.out){
+      this.finished=true
+      this.autopilot=false
+      this.rollOut=null
+      this.vel=this.lat=this.sideVel=this.rot=this.throttle=0
+      this.brake=this.brakeLight=1
+      this.event('finish')
     }
   }
 }

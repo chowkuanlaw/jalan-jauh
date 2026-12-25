@@ -568,12 +568,26 @@ test('Finishing a race distinguishes times from distance left and cannot overwri
   s.race.order[0].finishTime=701
   s.race.order[0].car.finished=true
   s.tick({throttle:1,turn:0,hand:false,brake:0})
+  // The car rolls out first, with its place on the screen.
+  assert.equal(m.page,'')
+  assert(a.finish.rolling&&!a.finish.flag.hidden)
+  assert.match(a.finish.flag.textContent,/2nd/)
+  const d=s.d
+  for(let i=0;i<240&&!m.page;i++)a.finish.tick(1/60)
   assert.equal(m.page,'finish')
+  assert(s.d>d+10&&s.d<LENGTH+43&&a.finish.flag.hidden)
   assert.equal(s.race.place,2)
-  const rows=m.root.querySelectorAll('.places tbody tr')
-  assert.equal(rows.length,6)
-  assert.match(rows[1].textContent,/You.*\+10\./)
-  assert.match(rows[2].textContent,/left/)
+  const rows=()=>[...m.root.querySelectorAll('.finalOrder li')].map(r=>r.textContent)
+  assert.equal(rows().length,6)
+  assert.match(rows()[1],/^2You.*\+10\./)
+  assert.match(rows()[2],/^–.*to go/)
+  assert.match(m.root.querySelector('.resultPlace').textContent,/2nd/)
+  // Cars that are still out after two minutes are closed off.
+  s.race.elapsed=s.race.closes+.01
+  a.finish.tick(1/60)
+  assert.match(rows()[5],/^6.*Did not finish/)
+  assert.match(m.root.querySelector('.resultNote').textContent,/race is over/)
+  assert(!a.finish.waiting)
   assert.equal(a.prefs.best,719.83)
   assert(!a.record)
   await m.act('restartNow')

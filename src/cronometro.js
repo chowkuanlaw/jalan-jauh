@@ -42,7 +42,11 @@ async function archive(){
     geometry.setAttribute('enamel',new T.BufferAttribute(enamel,4))
     geometry.setIndex(new T.BufferAttribute(ids,1))
     geometry.boundingSphere=new T.Sphere(new T.Vector3(0,2.8,-.25),6.81)
-    return {geometry,datum:xyz.slice(),far,near}
+    // The old lettering on the pennants goes.
+    const keep=(a,b)=>{const out=[];for(let i=a;i<b;i+=3)if(enamel[ids[i]*4+3]!==5)out.push(ids[i],ids[i+1],ids[i+2]);return out}
+    const front=keep(0,far),rest=keep(far,near)
+    geometry.setIndex(new T.BufferAttribute(new Uint16Array([...front,...rest]),1))
+    return {geometry,datum:xyz.slice(),far:front.length,near:front.length+rest.length}
   }
   const kits=[read(),read()]
   if(offset!==buffer.byteLength)throw Error('Incomplete timing data')
@@ -196,6 +200,61 @@ function clock(digits,seconds){
   digits[7]=numeral[ms%10]
 }
 
+// The finish at Tanjung Senja: one wide chequered banner over the road, with
+// chequered sleeves around both masts.
+const panel=/*glsl*/`
+  varying vec3 P,N;varying vec2 at;
+  void main(){at=uv;N=mat3(modelMatrix)*normal;P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}
+`
+const print=common+/*glsl*/`
+  varying vec3 P,N;varying vec2 at;
+  uniform sampler2D art;
+  void main(){
+    vec3 n=safeNorm(N),c=pow(texture2D(art,at).rgb,vec3(2.2));
+    float direct=.1+.82*max(0.,dot(n,sun));
+    vec3 colour=c*(ambientLight(n,P)+vec3(.05)+keyLight*(direct*surfaceLight(P,n)));
+    gl_FragColor=vec4(aerial(colour,P),1.);
+  }
+`
+function finishArt(){
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=512
+  const c=canvas.getContext('2d'),q=296/4
+  c.fillStyle='#f4f2ea';c.fillRect(0,0,2048,512)
+  c.fillStyle='#131417'
+  for(let i=0;i<28;i++)for(let j=0;j<4;j++)if((i+j)%2)c.fillRect(i*q,j*q,q,q)
+  c.fillStyle='#ffc400';c.fillRect(1024-430,0,860,296)
+  c.fillStyle='#14161a';c.textAlign='center';c.textBaseline='middle'
+  c.font='900 250px "Segoe UI",Arial,sans-serif';c.fillText('FINISH',1024,160,800)
+  // The sleeves use the strip below: two squares wide.
+  c.fillStyle='#f4f2ea';c.fillRect(0,300,2048,212);c.fillStyle='#131417'
+  for(let i=0;i<20;i++)for(let j=0;j<2;j++)if((i+j)%2)c.fillRect(i*102.4,304+j*104,102.4,104)
+  const t=new T.CanvasTexture(canvas);t.anisotropy=8;t.colorSpace=T.NoColorSpace
+  return t
+}
+function finishBanner(u){
+  const p=[],n=[],uv=[],index=[]
+  const box=(x0,x1,y0,y1,z0,z1,map)=>{
+    for(const [normal,corners] of [
+      [[0,0,1],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]],[[0,0,-1],[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]]],
+      [[1,0,0],[[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]]],[[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]]],
+      [[0,1,0],[[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]]],[[0,-1,0],[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]]]){
+      const at=p.length/3
+      corners.forEach((q,i)=>{p.push(...q);n.push(...normal);uv.push(...map(i,normal))})
+      index.push(at,at+1,at+2,at,at+2,at+3)
+    }
+  }
+  const across=[0,1,1,0],up=[0,0,1,1]
+  box(-5.76,5.05,4.36,5.93,-.36,.56,(i,m)=>[m[2]?across[i]:.02,m[1]?.5:1-296/512*(1-up[i])])
+  for(const [a,b] of [[-5.74,-5.09],[4.47,5.02]])box(a,b,.42,4.37,-.42,.42,(i,m)=>[up[i]*.6,.006+across[i]*.4])
+  const g=new T.BufferGeometry()
+  for(const [k,v,size] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(k,new T.BufferAttribute(new Float32Array(v),size))
+  g.setIndex(index);g.computeBoundingSphere()
+  const mesh=new T.Mesh(g,new T.ShaderMaterial({name:'Finish banner',uniforms:{...u,art:{value:finishArt()}},vertexShader:panel,fragmentShader:print}))
+  mesh.name='Finish banner'
+  mesh.visible=false
+  return mesh
+}
+
 export async function loadTiming(u){
   const kits=await archive()
   const digits=new Int32Array(8)
@@ -209,7 +268,8 @@ export async function loadTiming(u){
   root.name='Cronometro / Passo Sera'
   const mesh=new T.Mesh(kits[0].geometry,material)
   mesh.name='Time trial / intertempo'
-  root.add(mesh)
+  const banner=finishBanner(u)
+  root.add(mesh,banner)
   root.visible=false
   let current=0
   function update(s){
@@ -222,6 +282,7 @@ export async function loadTiming(u){
     }
     const finish=d===LENGTH
     const kit=kits[finish?1:0]
+    banner.visible=finish
     if(current!==place){
       current=place
       fit(kit,d)

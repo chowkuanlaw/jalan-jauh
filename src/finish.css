@@ -1,0 +1,72 @@
+/* The finish sign, the moment on the line, and the final order. */
+#finishSign{position:absolute;left:50%;top:calc(var(--bottom)*1.1);transform:translateX(-50%);display:grid;justify-items:center;gap:.3em;font-size:clamp(15px,min(1.9vw,3.4vh),34px);font-variant-numeric:tabular-nums;white-space:nowrap}
+#finishSign b{display:flex;align-items:center;gap:.5em;padding:.32em .75em;border-radius:4px;background:#ffc400;color:#14161a;font-weight:700;text-shadow:none;filter:none}
+#finishSign svg{width:1.1em;height:1.1em}
+#finishSign small{font-size:.8em;font-weight:600;text-shadow:0 1px 6px #000c}
+.rollOut #hud{visibility:hidden}
+#crossed{position:absolute;inset:0;z-index:2;pointer-events:none;display:flex;align-items:center;padding-left:max(9vw,env(safe-area-inset-left,0px));background:linear-gradient(90deg,#0a0e12c4,transparent 58%)}
+#crossed:before,#crossed:after,.resultPage:before{content:"";position:absolute;left:0;right:0;--q:clamp(7px,1.55vh,18px);height:calc(var(--q)*2);background:repeating-conic-gradient(#14161a 0 25%,#f4f2ea 0 50%) 0 0/calc(var(--q)*2) calc(var(--q)*2)}
+#crossed:before{top:0}#crossed:after{bottom:0}
+#crossed>div{animation:crossed .5s cubic-bezier(.16,1,.3,1)}
+#crossed p,#crossed strong,#crossed span{display:block;margin:0;text-shadow:0 .03em .16em #0009}
+#crossed p{font-size:min(8vh,6vw);font-weight:700;line-height:1.1}
+#crossed strong{font-size:min(36vh,27vw);font-weight:800;font-style:italic;line-height:.95;color:#ffc400;letter-spacing:-.03em}
+#crossed strong i{font-size:.45em}
+#crossed span{font-size:min(4.6vh,3.6vw);font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}
+@keyframes crossed{from{opacity:0;transform:translateX(-4vw) scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#crossed>div{animation:none}}
+
+#overlay.result{background:linear-gradient(90deg,#0c1116 0,#0c1116 46%,#0c1116cc 58%,transparent 80%)}
+#overlay.result:not(.photo):before,#overlay.result:after{display:none}
+.resultPage{--r:clamp(13px,min(1.56vw,2.78vh),34px);position:absolute;inset:0;overflow:auto;scrollbar-width:thin;font-size:var(--r);padding:calc(var(--r)*2.2) 0 calc(var(--r)*1.2) max(calc(var(--r)*2.6),env(safe-area-inset-left,0px));display:flex;flex-direction:column;justify-content:safe center;gap:.9em}
+.resultPage:before{--q:clamp(5px,1.1vh,13px);top:0}
+.resultHead{width:min(34.4em,54vw);display:flex;flex-direction:column;gap:.85em}
+.resultPage p{margin:0;font-size:.86em;line-height:1.3;color:#dfe4e8;font-weight:500}
+.resultTop{display:flex;align-items:center;gap:1.6em}
+.resultPlace{font-size:6.6em;line-height:.84;font-weight:800;font-style:italic;color:#ffc400;letter-spacing:-.03em;white-space:nowrap}
+.resultPlace i{font-size:.45em}
+.resultPlace.out{font-size:4.4em}
+.resultPage h1{margin:0 0 .35em;font-size:1.6em;line-height:1.1;font-weight:700}
+.resultPage dl{display:flex;gap:1.45em;margin:0}
+.resultPage dt{font-size:.76em;color:#c3cbd2;white-space:nowrap}
+.resultPage dd{margin:0;font-size:1.2em;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.finalOrder{list-style:none;margin:0;padding:0}
+.finalOrder li{display:grid;grid-template-columns:1.8em minmax(0,1fr) 6.4em 7.6em;align-items:center;gap:.5em;min-height:2.3em;padding:0 .7em;font-weight:600}
+.finalOrder li:nth-child(odd){background:#ffffff17}
+.finalOrder li.you{background:#ffc400;color:#14161a;font-weight:700}
+.finalOrder b{font-size:1.4em;line-height:1;font-weight:800;font-style:italic}
+.finalOrder .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.finalOrder .who i{display:inline-block;width:.6em;aspect-ratio:1;border-radius:50%;background:var(--paint);box-shadow:0 0 0 1px #ffffff80;margin-right:.6em}
+.finalOrder .you .who i{box-shadow:0 0 0 1px #14161a}
+.finalOrder small{font-size:.74em;color:#c3cbd2}
+.finalOrder .which{color:#c3cbd2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.finalOrder .you .which{color:inherit}
+.finalOrder .gap{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.finalOrder .driving .gap{color:#c3cbd2}
+.resultActions{display:flex;flex-wrap:wrap;gap:.55em}
+.resultActions .row{width:auto;min-height:max(44px,2.2em);padding:0 1.05em;border-radius:4px;border:1px solid #7f8a94;background:#141c24d9;color:#fff;font-size:.95em;font-weight:700;letter-spacing:0}
+.resultActions .row:before,.resultActions .row:after{display:none}
+.resultActions .row.selected,.resultActions .row:focus-visible{background:#ffc400;border-color:#ffc400;color:#14161a;font-weight:700}
+@media (max-aspect-ratio:1/1){
+ #overlay.result{background:#0c1116d9}
+ .resultPage{--r:clamp(13px,3.7vw,26px);padding-inline:1.2em}
+ .resultHead{width:100%}
+ .resultTop{gap:1em}.resultPlace{font-size:4.6em}
+ .resultPage dl{gap:1em;flex-wrap:wrap}
+ .finalOrder li{grid-template-columns:1.8em minmax(0,1fr) 7.6em}.finalOrder .which{display:none}
+}
+/* A phone on its side: the place and the buttons left, the order right. */
+@media (max-height:480px) and (min-aspect-ratio:1/1){
+ #overlay.result{background:#0c1116cc}
+ .resultPage{--r:clamp(12px,4.2vh,19px);display:block;padding-right:max(1.6em,env(safe-area-inset-right,0px));padding-top:1.9em}
+ .resultHead{display:grid;width:auto;grid-template-columns:min(15em,34%) minmax(0,1fr);column-gap:1.6em;row-gap:.3em;grid-template-rows:auto 1fr auto;min-height:calc(100vh - 3.6em)}
+ .finalOrder{grid-column:2;grid-row:1/4}
+ .finalOrder li{grid-template-columns:1.8em minmax(0,1fr) 7.4em;min-height:min(2.8em,calc((100vh - 3.4em)/6))}.finalOrder .which{display:none}
+ .resultTop{display:block}.resultPlace{font-size:4.9em;display:block}
+ .resultPage h1{font-size:1.25em;margin:.3em 0 .1em}
+ .resultPage dl{display:block}.resultPage dl>div{display:flex;gap:.5em;align-items:baseline}.resultPage dl>div:nth-child(2){display:none}
+ .resultPage dd{font-size:1em}
+ .resultNote{display:none}
+ .resultActions{position:absolute;left:max(calc(var(--r)*2.6),env(safe-area-inset-left,0px));bottom:max(.9em,env(safe-area-inset-bottom,0px));width:min(15em,32%);gap:.4em}
+ .resultActions .row{min-height:44px;padding:0 .7em;font-size:.86em;flex:1 1 auto;justify-content:center}
+}

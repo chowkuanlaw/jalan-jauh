@@ -2,6 +2,7 @@ import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
 import {Journey} from './journey.js'
+import {Finish} from './finish.js'
 import {RaceStart,redLights,showCount} from './countdown.js'
 import {FramePacer,frameRates} from './pacing.js'
 import {nextScale,resolutionPlan,WorkTimer} from './driving-resolution.js'
@@ -81,6 +82,7 @@ export class Strada {
     this.record=false
     this.fps=0
     this.reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+    this.finish=new Finish(this)
     this.launch=new RaceStart();this.still=true;this.turning=false;this.samples=0;this.saving=false
     this.step=0
     this.last=0;this.lastDraw=0;this.autoScale=.88;this.cooldown=0
@@ -197,6 +199,7 @@ export class Strada {
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}
   resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}
   restart(distance=0,mode=this.state.mode){
+    this.finish.cancel()
     this.state.difficulty=this.room.active?this.room.setup.difficulty:this.prefs.difficulty
     this.state.laps=lapChoices[this.room.active?this.room.setup.laps:this.prefs.laps]
     this.state.reset(distance,mode)
@@ -408,7 +411,8 @@ export class Strada {
       this.journey.finish(s)
       this.sectors.finish(s,this.trial,this.prefs.rival)
       this.trial.finish(s,this.record,!staging)
-      this.menu.show('finish')
+      if(s.competing)this.finish.begin()
+      else this.menu.show('finish')
     }
   }
   lapDone(s){
@@ -470,7 +474,8 @@ export class Strada {
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
-    const still=!!this.menu.page&&!live||parked&&!live||this.duo.locked||this.room.locked||this.launch.locked
+    const after=this.finish.waiting
+    const still=!!this.menu.page&&!live&&!after||parked&&!live||this.duo.locked||this.room.locked||this.launch.locked
     // The garage car turns at the driving resolution, then sharpens at rest.
     const turning=still&&this.menu.turn(seconds)
     if(turning)this.dirty=true
@@ -495,10 +500,11 @@ export class Strada {
         if(s.wrecked&&s.wreckTime>wreckDuration)s.recover()
       }
       if(live)this.room.after(seconds)
+      if(s.finished&&s.competing)this.finish.tick(seconds)
       this.journey.checkpoint(s)
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||live||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pair||live||after||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
@@ -507,6 +513,7 @@ export class Strada {
       if(!this.hud.root.hidden){
         if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
         this.hud.update(s,now,this.fps)
+        this.finish.show(s)
       }
     }else{
       if(!this.menu.page&&this.dirty){
@@ -524,7 +531,7 @@ export class Strada {
     this.dirty=false
     this.samples=1
     const measure=!still&&this.prefs.dynamic&&this.workTimer.begin()
-    try{g.draw(s,s.time,this.menu.page?this.menu.orbit:null,still)}
+    try{g.draw(s,s.time,this.menu.page?this.menu.orbit:this.finish.orbit,still)}
     finally{if(measure)this.workTimer.end()}
   }
 }

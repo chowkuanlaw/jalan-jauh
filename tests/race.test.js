@@ -385,7 +385,7 @@ test('Pro rivals finish 24 km on their own clocks and never respawn for a stoppe
     assert.equal(t.finishTime,row.finishTime)
     assert.ok(row.finishTime>time&&row.finishTime<770)
     assert.equal(row.d,LENGTH)
-    assert.ok(t.d>LENGTH+68&&t.d<LENGTH+69)
+    assert.ok(t.d>LENGTH+105&&t.d<LENGTH+106)
     time=row.finishTime
   }
   const winner=s.race.order[0].finishTime

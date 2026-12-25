@@ -12,7 +12,7 @@ function dice(seed){return ()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed
 
 // ---- lettering, boards and the flag, drawn once on a canvas
 const cells={ // x y w h on a 1024 x 1024 sheet
-  gantry:[0,0,1024,128],pits:[0,128,1024,96],flag:[0,232,384,192],b150:[400,232,96,192],b100:[504,232,96,192],b50:[608,232,96,192],
+  finish:[0,896,1024,128],gantry:[0,0,1024,128],pits:[0,128,1024,96],flag:[0,232,384,192],b150:[400,232,96,192],b100:[504,232,96,192],b50:[608,232,96,192],
   a0:[0,440,512,96],a1:[512,440,512,96],a2:[0,540,512,96],a3:[512,540,512,96],a4:[0,640,512,96],a5:[512,640,512,96],tower:[720,232,300,192],post:[0,760,128,128]
 }
 function sheet(){
@@ -24,6 +24,15 @@ function sheet(){
     c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
     c.font=weight+' '+size+'px "Segoe UI",Arial,sans-serif'
     c.fillText(text,x+w/2,y+h/2+size*.04,w-24)
+  }
+  // The finish banner is 14 m by 1.45 m, so a square is narrower here than tall.
+  {
+    const [x,y,w,h]=box('finish','#f6f4ec'),n=4,k=h/n*.62
+    c.fillStyle='#101114'
+    for(let i=0;i*k<w;i++)for(let j=0;j<n;j++)if((i+j)%2)c.fillRect(x+i*k,y+j*h/n,min(k,w-i*k),h/n)
+    c.fillStyle='#ffc400';c.fillRect(x+w/2-190,y,380,h)
+    c.save();c.translate(x+w/2,y+h/2+5);c.scale(.62,1);c.fillStyle='#14161a';c.textAlign='center';c.textBaseline='middle'
+    c.font='900 108px "Segoe UI",Arial,sans-serif';c.fillText('FINISH',0,0,560);c.restore()
   }
   write('gantry','#12233f','#f7f4ea','LITAR SEPANG',84)
   write('pits','#e9e6dd','#12233f','LITAR SEPANG   MALAYSIA   5.543 KM',52)
@@ -396,8 +405,12 @@ function gantry(add){
   const F=(l,y)=>roadPoint(d-.54,l,y),B=(l,y)=>roadPoint(d+.54,l,y)
   out.sign('gantry',F(-6.6,6.8),F(6.6,6.8),F(6.6,8.45),F(-6.6,8.45))
   out.sign('gantry',B(6.6,6.8),B(-6.6,6.8),B(-6.6,8.45),B(6.6,8.45))
-  out.box(d-.8,d-.5,-2.3,2.3,5.3,6.5,dark)
-  for(let i=0;i<5;i++)for(const y of [5.6,6.12]){
+  // Chequers either side of the lamps on the way in.
+  out.box(d-.5,d+.5,-hl+.5,hr-.5,5.05,6.6,navy)
+  out.sign('finish',F(-hl+.5,5.08),F(hr-.5,5.08),F(hr-.5,6.56),F(-hl+.5,6.56))
+  out.sign('finish',B(hr-.5,5.08),B(-hl+.5,5.08),B(-hl+.5,6.56),B(hr-.5,6.56))
+  out.box(d-.8,d-.5,-2.3,2.3,3.95,5.08,dark)
+  for(let i=0;i<5;i++)for(const y of [4.24,4.72]){
     const l=(i-2)*.86,q=[];for(let k=0;k<8;k++){const t=k*PI/4;q.push(roadPoint(d-.82,l+cos(t)*.2,y+.02+sin(t)*.2))}
     const uv=Array(4).fill([i,0])
     out.quad(q[0],q[1],q[2],q[3],[1,.09,.05],kinds.lamp,uv);out.quad(q[0],q[3],q[4],q[7],[1,.09,.05],kinds.lamp,uv);out.quad(q[4],q[5],q[6],q[7],[1,.09,.05],kinds.lamp,uv)

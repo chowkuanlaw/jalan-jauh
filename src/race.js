@@ -7,7 +7,7 @@ import {onCircuit} from './venue.js'
 import {circuitPlan,circuitSteer} from './circuit-plan.js'
 import {GRID_L,LENGTH,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
 
-const {abs,cos,sin,max,min,sign,sqrt}=Math
+const {abs,cos,sin,max,min,sign,sqrt,exp}=Math
 export const difficultyNames=['Club','Pro']
 export const raceGrid=[
   {name:'A. Zikri',carId:1,tint:1},
@@ -295,11 +295,13 @@ function runOff(t,dt){
   // Let the car coast out of the visible finish chute rather than stop
   // on the line. The official distance and time are already locked.
   t.d+=max(1,t.vel)*dt
+  // Keep clear of the player's car, parked past the line on the other side.
+  t.l=damp(t.l,onCircuit?-3:1.9,3.4,dt)
   t.travel+=t.vel*dt
   t.yaw=damp(t.yaw,0,3.6,dt)
   t.roll=damp(t.roll,0,5.2,dt)
   t.steer=damp(t.steer,0,5.2,dt)
-  if(t.d>LENGTH+(onCircuit?420:68))t.active=false
+  if(t.d>LENGTH+(onCircuit?420:105))t.active=false
 }
 
 function visible(s){
@@ -329,8 +331,8 @@ export function stepRace(s,dt){
     if(!t.active)continue
     t.before=t.d
     t.time=r.elapsed+dt
-    if(t.net)t.step(dt)
-    else if(t.finished)runOff(t,dt)
+    if(t.finished)runOff(t,dt)
+    else if(t.net)t.step(dt)
     else navigate(t,dt)
   }
   // Opponents remain fully simulated even kilometres outside the camera.
@@ -378,6 +380,45 @@ function standings(s){
   r.behind=i+1<r.total?max(0,r.player.d-order[i+1].d):null
 }
 
+// The race closes some time after the winner is home, so one slow driver
+// cannot hold up a room. Alone, the clock starts when the player is home.
+export const CLOSING=120
+function close(s){
+  const r=s.race
+  let first=r.room?null:r.player.finishTime
+  if(r.room)for(const row of r.order)if(row.finishTime!=null&&(first==null||row.finishTime<first))first=row.finishTime
+  r.closes=first==null?null:first+CLOSING
+  if(first==null||r.elapsed<=r.closes)return
+  for(const row of r.order){
+    // Another driver's result may still be on its way.
+    if(row.finishTime!=null||row.out||row.car?.net&&r.elapsed<=r.closes+3)continue
+    retire(row)
+  }
+}
+export function retire(row){
+  if(row.finishTime!=null)return
+  row.out=true
+  if(row.car){row.car.finished=true;row.car.active=false}
+}
+export const raceOver=s=>!!s.race&&s.race.order.every(r=>r.finishTime!=null||r.out)
+// Once over the line the car rolls out and stops a little past it.
+export function coast(s,dt){
+  const r=s.rollOut
+  s.time+=dt
+  if(!r)return
+  r.time+=dt
+  const left=exp(-r.speed*r.time/r.length)
+  s.d=LENGTH+r.length*(1-left)
+  s.vel=r.speed*left
+  s.l=damp(s.l,onCircuit?4.2:-1.9,1.5,dt)
+  s.yaw=damp(s.yaw,0,5,dt)
+  s.roll=damp(s.roll,0,5,dt)
+  s.pitch=damp(s.pitch,0,5,dt)
+  s.steer=damp(s.steer,0,6,dt)
+  s.frontWheel+=dt*s.vel/.343
+  s.rearWheel+=dt*s.vel/.351
+}
+
 // Commit the standings only after resolving the player and barrier
 // impulses, so a last-metre contact is reflected in the result.
 export function scoreRace(s,before,dt){
@@ -395,12 +436,13 @@ export function scoreRace(s,before,dt){
     }
   }
   r.elapsed+=dt
+  close(s)
   standings(s)
   if(r.player.finishTime!=null){
     s.runTime=r.player.finishTime
-    if(!r.room)r.elapsed=s.runTime
     r.leaderGapTime=max(0,s.runTime-order[0].finishTime)
   }
+  if(s.finished){visible(s);return}
   for(const t of s.traffic){
     const gain=s.d-t.d
     if(gain< -5.2)t.passed=false
