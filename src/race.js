@@ -52,6 +52,13 @@ class Opponent {
     if(garage!=null){this.formula=true;this.garage=garage;this.variant=modelOf(garage)}
     this.tint=entry.tint
     this.car=garage==null?lineup[this.id]:garageCars[garage]
+    // Hard is an intentionally asymmetric challenge: the lead rival has a
+    // factory-upgraded engine and tyres, independent of the player's car.
+    if(difficulty===2){
+      const elite=i===0
+      this.car={...this.car,power:this.car.power*(elite?2.15:1.45),
+        speed:this.car.speed*(elite?1.35:1.15),grip:this.car.grip*(elite?1.35:1.18)}
+    }
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
     this.l=this.targetLane=this.lane=this.side*GRID_L
@@ -72,7 +79,7 @@ class Opponent {
     this.manual=false
     this.reaction=driver.reaction*(.71-.19*level)
     this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
-    this.desired=driver.top+12.6*level
+    this.desired=driver.top+12.6*level+(difficulty===2?(i===0?25:12):0)
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
     weather(s,this)
