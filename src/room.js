@@ -245,7 +245,7 @@ export class Room{
     // The host is at the other track: open this room there.
     if((set.track===1)!==onCircuit&&this.phase==='lobby'){if(this.code)this.elsewhere(this.code,set.track===1);return}
     const was=JSON.stringify(this.setup),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0
-    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,2),ai:!!set.ai,listed:!!set.listed,track:onCircuit?1:0,laps:int(set.laps,lapChoices.length)}
+    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,difficultyNames.length),ai:!!set.ai,listed:!!set.listed,track:onCircuit?1:0,laps:int(set.laps,lapChoices.length)}
     if(JSON.stringify(this.setup)!==was)this.app.applyPrefs()
   }
   // ---- the race
@@ -506,7 +506,7 @@ export class Room{
       if(name==='weather')spin('weather',weatherNames.length)
       if(name==='sky')spin('sky',3)
       if(name==='laps')spin('laps',lapChoices.length)
-      if(name==='difficulty')spin('difficulty',2)
+      if(name==='difficulty')spin('difficulty',difficultyNames.length)
       if(name==='ai')this.setup.ai=!this.setup.ai
       if(name==='listed')this.setup.listed=!this.setup.listed
       a.applyPrefs()

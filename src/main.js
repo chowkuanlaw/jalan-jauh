@@ -1,3 +1,4 @@
+import {difficultyNames,savedDifficulty} from './difficulty.js'
 import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
@@ -38,8 +39,9 @@ function settings(){
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1,laps:2}
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1,laps:2}
   for(const key in p){
+    if(key==='difficulty'){p.difficulty=savedDifficulty(data.difficulty);continue}
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
     if(typeof p[key]==='number'&&Number.isFinite(value)){
@@ -61,6 +63,8 @@ function fatal(e){
 export class Strada {
   constructor(){
     this.prefs=settings()
+    const level=difficultyNames.findIndex(name=>name.toLowerCase()===params.get('difficulty'))
+    if(params.get('mode')==='race'&&level>=0)this.prefs.difficulty=level
     const asked=lapChoices.indexOf(Number(params.get('laps')))
     if(asked>=0)this.prefs.laps=asked
     this.pacer=new FramePacer()
@@ -193,7 +197,7 @@ export class Strada {
     window.show()
   }
   save(){
-    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
+    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify({...this.prefs,difficulty:difficultyNames[this.prefs.difficulty]}))}catch{}
   }
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Drive,TICK} from '../src/drive.js'
 import {NetCar,frameOf,readFrame,readDriver,cleanName} from '../src/net-car.js'
 import {raceAfterFinish,raceOver,CLOSING} from '../src/race.js'
-import {roomCode} from '../src/room.js'
+import {Room,roomCode} from '../src/room.js'
 import {LENGTH} from '../src/route.js'
 
 const row=(id,o={})=>({id,n:id,g:0,p:0,d:[0,0,0],...o})
@@ -104,4 +104,19 @@ test('Voice signals only connect drivers who are on the call',async()=>{
   assert.equal(v.lines.size,0)
   for(let i=0;i<60;i++)await v.signal({id:'b',to:'a',s:'x',k:'i',d:{candidate:''}})
   assert.equal(v.early.get('b').length,40)
+})
+
+test('the host can cycle through all three computer paces and guests receive Hard',async()=>{
+  const app={audio:{cue(){}},applyPrefs(){}}
+  const host=new Room(app,true),guest=new Room(app,true)
+  host.code='ABCDE'
+  host.host=true
+  host.announce=()=>guest.adopt(host.setup)
+  for(const expected of [1,2,0]){
+    await host.act('difficulty')
+    assert.equal(host.setup.difficulty,expected)
+    assert.equal(guest.setup.difficulty,expected)
+  }
+  guest.adopt({difficulty:3})
+  assert.equal(guest.setup.difficulty,0)
 })

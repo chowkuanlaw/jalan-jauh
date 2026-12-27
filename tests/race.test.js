@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Drive,TICK} from '../src/drive.js'
+import {savedDifficulty} from '../src/difficulty.js'
 import {setup} from '../src/chassis.js'
 import {mechanicalDamage,vehicleContact} from '../src/contact.js'
 import {raceGrid,difficultyNames} from '../src/race.js'
 import {clamp,curve,heading,LENGTH,noise,smooth} from '../src/route.js'
 
 const {abs,cos,hypot,max,min,sin,sqrt}=Math
-function race(car=0,level=0,weather=1){
+function race(car=0,level=1,weather=1){
   const events=[]
   const s=new Drive((kind,x)=>{events.push({kind,x,time:s.runTime,d:s.d})})
   s.trafficEnabled=false
@@ -29,6 +30,14 @@ function advance(s,seconds,controls){
   for(let i=0;i<Math.round(seconds/TICK);i++)s.tick(controls)
 }
 
+test('new players start on Easy and saved Club and Pro keep their pace',()=>{
+  assert.equal(savedDifficulty(undefined),0)
+  assert.equal(savedDifficulty('unknown'),0)
+  assert.equal(savedDifficulty(0),1)
+  assert.equal(savedDifficulty(1),2)
+  assert.deepEqual(difficultyNames.map(savedDifficulty),[0,1,2])
+})
+
 test('race grid, staging, selections, start and separate drive and trial state',()=>{
   const {s,events}=race(1,1)
   s.reset(20000,'race')
@@ -36,7 +45,7 @@ test('race grid, staging, selections, start and separate drive and trial state',
   assert.equal(s.racing,false)
   assert.equal(s.competing,true)
   assert.equal(s.race.difficulty,1)
-  assert.deepEqual(difficultyNames,['Club','Pro'])
+  assert.deepEqual(difficultyNames,['Easy','Medium','Hard'])
   assert.deepEqual(s.race.order.map(row=>row.grid),[1,2,3,4,5,6])
   assert.equal(s.race.player,s.race.order[5])
   assert.equal(s.race.player.carId,1)
@@ -108,8 +117,8 @@ test('fixed steps, grouped updates and race restart give identical standings and
 })
 
 test('opponents away from the player follow their own pace, even when off camera',()=>{
-  const a=race(0,0).s,b=race(0,0).s,pro=race(0,1).s
-  for(const s of [a,b,pro]){
+  const easy=race(0,0).s,a=race(0,1).s,b=race(0,1).s,hard=race(0,2).s
+  for(const s of [easy,a,b,hard]){
     s.tick({throttle:.1})
     advance(s,8)
     assert.ok(s.d<1)
@@ -117,12 +126,13 @@ test('opponents away from the player follow their own pace, even when off camera
   // Both positions are clear of the field and outside any interaction range.
   b.d=2000
   b.updateTraffic(0)
-  for(const s of [a,b,pro])advance(s,17)
+  for(const s of [easy,a,b,hard])advance(s,17)
   assert.deepEqual(report(a),report(b))
   assert.equal(a.nearby.length,0)
   assert.equal(b.nearby.length,0)
   assert.ok(a.traffic.every(t=>t.active&&t.d>600))
-  assert.ok(pro.race.order[0].d>a.race.order[0].d+42)
+  assert.ok(easy.race.order[0].d<a.race.order[0].d-42)
+  assert.ok(hard.race.order[0].d>a.race.order[0].d+42)
 })
 
 test('all five opponents route around a stopped player in either lane and over the centre line',()=>{
@@ -321,8 +331,8 @@ function pilot(fast=1){
   }
 }
 
-test('24 km wet Club race with five persistent entrants, clean overtakes and a player win',()=>{
-  const {s,events}=race(0,0,0)
+test('24 km wet Medium race with five persistent entrants, clean overtakes and a player win',()=>{
+  const {s,events}=race(0,1,0)
   s.sampleWater=(l,d)=>smooth(-.2,.3,noise(l*1.3,d*.37))
   const driver=pilot(1)
   const entrants=[...s.traffic]
@@ -363,8 +373,8 @@ test('24 km wet Club race with five persistent entrants, clean overtakes and a p
   }
 })
 
-test('Pro rivals finish 24 km on their own clocks and never respawn for a stopped player',()=>{
-  const {s,events}=race(2,1,0)
+test('Hard rivals finish 24 km on their own clocks and never respawn for a stopped player',()=>{
+  const {s,events}=race(2,2,0)
   s.sampleWater=(l,d)=>smooth(-.2,.3,noise(l*1.3,d*.37))
   s.tick({throttle:.1})
   const entrants=[...s.traffic]

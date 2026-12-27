@@ -1,3 +1,5 @@
+import {difficultyNames,savedDifficulty} from '../difficulty.js'
+
 // One fixed screen. Every option opens its own full page through the address
 // hash, so the browser's Back button works as well as the one on the page.
 const $=id=>document.getElementById(id)
@@ -22,6 +24,8 @@ const settings='jalan-jauh-1'
 const plates=Object.fromEntries(all('.numberplate').map(b=>[b.dataset.car,b.dataset]))
 const paintNames=all('[data-paint]').map(b=>b.title)
 const orders=()=>{try{return JSON.parse(localStorage.getItem(settings))??{}}catch{return {}}}
+const readDifficulty=()=>difficultyNames[savedDifficulty(orders().difficulty)]
+let difficulty=readDifficulty()
 function look(car=pick.car){
   const {paints,designs}=orders(),tint=paints?.[car],design=[0,1,2].map(i=>Number.isInteger(designs?.[car]?.[i])?designs[car][i]:0)
   return {tint:Number.isInteger(tint)&&paintNames[tint]?tint:Number(plates[car].tint),design}
@@ -48,11 +52,13 @@ function render(){
   const {car,stage,mode}=pick
   $('now-car').textContent=names.car[car]
   $('now-stage').textContent=names.stage[stage]
-  $('now-mode').textContent=names.mode[mode]
+  $('now-mode').textContent=names.mode[mode]+(mode==='race'?' · '+difficulty:'')
+  press('[data-difficulty]','difficulty',difficulty)
   const q=new URLSearchParams({car})
   if(stage===SEPANG)q.set('track','sepang')
   if(mode!=='drive')q.set('mode',mode)
   else if(stage!=='0'&&stage!==SEPANG)q.set('stage',stage)
+  if(mode==='race')q.set('difficulty',difficulty.toLowerCase())
   $('play').href='/play?'+q
   const circuit=stage===SEPANG,track=circuit?'&track=sepang':''
   $('quick').href='/play?room=quick&car='+car+track
@@ -110,11 +116,20 @@ for(const b of all('[data-stage]'))b.addEventListener('click',()=>{
   render()
 })
 for(const b of all('[data-mode]'))b.addEventListener('click',()=>{
-  pick.mode=b.dataset.mode
-  if(pick.mode!=='drive'&&pick.stage!==SEPANG)pick.stage='0'
+  if(b.dataset.mode==='race'){location.hash='#difficulty';return}
+  chooseMode(b.dataset.mode)
+})
+for(const b of all('[data-difficulty]'))b.addEventListener('click',()=>{
+  difficulty=b.dataset.difficulty
+  try{localStorage.setItem(settings,JSON.stringify({...orders(),difficulty}))}catch{}
+  chooseMode('race')
+})
+function chooseMode(mode){
+  pick.mode=mode
+  if(mode!=='drive'&&pick.stage!==SEPANG)pick.stage='0'
   render()
   location.hash='#home'
-})
+}
 function device(name){
   press('.tabs [data-device]','device',name)
   for(const d of all('.keys'))d.hidden=d.dataset.device!==name
@@ -237,7 +252,12 @@ $('play').addEventListener('click',e=>{
   room.leave().then(go)
   setTimeout(go,1600)
 })
-addEventListener('pageshow',e=>{if(e.persisted&&room){document.body.classList.remove('away');room.move=null;room.along=0;room.speed=0;stage3d()}})
+addEventListener('pageshow',e=>{
+  if(!e.persisted)return
+  difficulty=readDifficulty()
+  render()
+  if(room){document.body.classList.remove('away');room.move=null;room.along=0;room.speed=0;stage3d()}
+})
 show()
 if(document.readyState==='complete')openShowroom()
 else addEventListener('load',openShowroom,{once:true})
