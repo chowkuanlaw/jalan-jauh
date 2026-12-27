@@ -13,10 +13,10 @@ const room=t=>2.5+min(1.1,1.7*abs(sin(t.yaw)))
 export function circuitPace(t,level){
   if(t.formula)return grandPrixPace(t,level)
   const p=t.driver,u=max(0,t.speed),wet=t.wetness
-  const grip=(p.grip+1.15+1.35*level+balance[t.carId])*(1.06-.16*wet-.02*t.rain)
-  const brake=(p.brake+2.1+1.5*level)*(1.05-.13*wet)
+  const grip=(p.grip+1.15+1.35*level+balance[t.carId])*(1.06-.16*wet-.02*t.rain)*(t.extreme?1.5:1)
+  const brake=(p.brake+2.1+1.5*level)*(1.05-.13*wet)*(t.extreme?1.5:1)
   const away=t.offset||0,lead=u*.22+4
-  let limit=1e4
+  let limit=t.extreme?2.25e4:1e4
   for(let i=0;i<=420;i+=i<120?6:12){
     const d=t.d+i,k=max(abs(lineCurve(d)),away*abs(curve(d))*.8)
     if(k<.0012)continue
@@ -32,8 +32,8 @@ export function circuitPace(t,level){
 // the brakes do. Work back from the furthest bend.
 function grandPrixPace(t,level){
   const p=t.driver,u=max(0,t.speed),wet=t.wetness,skill=(.80+.075*level)*(1+(p.grip-7.29)*.06)
-  const mu=1.72*skill*(1-.17*wet-.02*t.rain),g=9.81,aero=.00031,away=t.offset||0
-  let v2=1.2e4
+  const mu=1.72*skill*(t.extreme?1.35:1)*(1-.17*wet-.02*t.rain),g=9.81,aero=.00031,away=t.offset||0
+  let v2=t.extreme?2.25e4:1.2e4
   const reach=60+u*u/42
   for(let i=ceil(reach/6)*6;i>=0;i-=6){
     const d=t.d+i,k=max(abs(lineCurve(d)),away*abs(curve(d))*.8)
@@ -67,12 +67,12 @@ export function circuitPlan(s,t){
   }
   if(leader){
     const v=forward(leader),closing=max(0,u-v)
-    if(lead<min(110,16+closing*2.4)&&(v<free-.7||closing>1)){
+    if(lead<min(110,(t.extreme?45:16)+closing*2.4)&&(v<free-.7||closing>1)){
       // Go past on the side with more room, and stay with that choice.
       if(t.time>t.commit){
         const right=edgeR-leader.l,left=leader.l-edgeL
         t.passSide=right>room(leader)+1.2&&(right>left||left<room(leader)+1.2)?1:-1
-        t.commit=t.time+2.2
+        t.commit=t.time+(t.extreme?3.2:2.2)
       }
       const wanted=leader.l+t.passSide*(room(leader)+.7)
       if(wanted>edgeL-.2&&wanted<edgeR+.2)lane=wanted
