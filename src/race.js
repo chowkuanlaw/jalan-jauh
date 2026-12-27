@@ -55,8 +55,8 @@ class Opponent {
     // Hard gives every computer rival an intentionally asymmetric advantage.
     this.extreme=difficulty===2
     if(this.extreme){
-      this.car={...this.car,power:this.car.power*5,
-        speed:this.car.speed*1.8,grip:this.car.grip*2}
+      this.car={...this.car,power:this.car.power*20,
+        speed:this.car.speed*2.5,grip:this.car.grip*4}
     }
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
@@ -76,9 +76,9 @@ class Opponent {
     this.assist='tour'
     this.autopilot=true
     this.manual=false
-    this.reaction=this.extreme?.015:driver.reaction*(.71-.19*level)
+    this.reaction=this.extreme?0:driver.reaction*(.71-.19*level)
     this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
-    this.desired=this.extreme?driver.top*2.4:driver.top+12.6*level
+    this.desired=this.extreme?driver.top*3.5:driver.top+12.6*level
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
     weather(s,this)
@@ -146,8 +146,8 @@ export function raceAfterFinish(s,dt){
 function pace(t,level){
   const p=t.driver,u=max(0,t.speed)
   const dampness=t.wetness*(1-.53*t.lamps)
-  const grip=(p.grip+2.18*level)*(t.extreme?1.5:1)*(1.077-.085*dampness-.025*t.rain)
-  const decel=(p.brake+2.12*level)*(t.extreme?1.5:1)*(1.06-.078*dampness)
+  const grip=(p.grip+2.18*level)*(t.extreme?3:1)*(1.077-.085*dampness-.025*t.rain)
+  const decel=(p.brake+2.12*level)*(t.extreme?3:1)*(1.06-.078*dampness)
   const margin=9.7+u*.247
   let limit=t.desired*t.desired
   for(let i=0;i<=246;i+=6){
@@ -202,7 +202,7 @@ function plan(s,t){
   // approaching cars from behind and the intended side of other passers.
   if(leader&&t.time>t.commit&&t.d>34&&gap>5.7){
     const v=leadingSpeed(leader),closure=max(0,u-v)
-    if(gap<min(125,(t.extreme?75:40)+closure*2.07)&&
+    if(gap<min(125,(t.extreme?105:40)+closure*2.07)&&
         (v<free-.86||closure>1.2||leader.wrecked||leader.delay>.12)){
       const choice=abs(leader.l)>.56?-sign(leader.l):side
       if(openSide(s,t,choice,gap,leader)){
@@ -327,7 +327,7 @@ export function stepRace(s,dt){
     return
   }
   if(r.elapsed>=r.nextPlan){
-    r.nextPlan=r.elapsed+.078
+    r.nextPlan=r.elapsed+(r.difficulty===2?.025:.078)
     for(const row of r.order){
       if(row.player||row.finishTime!=null||row.car.net)continue
       weather(s,row.car)
@@ -341,7 +341,12 @@ export function stepRace(s,dt){
     t.time=r.elapsed+dt
     if(t.finished)runOff(t,dt)
     else if(t.net)t.step(dt)
-    else navigate(t,dt)
+    else {
+      // Nightmare rivals run on a faster simulation clock. Substeps preserve
+      // chassis stability rather than integrating one oversized time step.
+      const steps=t.extreme?3:1
+      for(let k=0;k<steps;k++)navigate(t,dt)
+    }
   }
   // Opponents remain fully simulated even kilometres outside the camera.
   for(let i=0;i<list.length;i++){
