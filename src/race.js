@@ -52,12 +52,11 @@ class Opponent {
     if(garage!=null){this.formula=true;this.garage=garage;this.variant=modelOf(garage)}
     this.tint=entry.tint
     this.car=garage==null?lineup[this.id]:garageCars[garage]
-    // Hard is an intentionally asymmetric challenge: the lead rival has a
-    // factory-upgraded engine and tyres, independent of the player's car.
-    if(difficulty===2){
-      const elite=i===0
-      this.car={...this.car,power:this.car.power*(elite?2.15:1.45),
-        speed:this.car.speed*(elite?1.35:1.15),grip:this.car.grip*(elite?1.35:1.18)}
+    // Hard gives every computer rival an intentionally asymmetric advantage.
+    this.extreme=difficulty===2
+    if(this.extreme){
+      this.car={...this.car,power:this.car.power*5,
+        speed:this.car.speed*1.8,grip:this.car.grip*2}
     }
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
@@ -77,9 +76,9 @@ class Opponent {
     this.assist='tour'
     this.autopilot=true
     this.manual=false
-    this.reaction=driver.reaction*(.71-.19*level)
+    this.reaction=this.extreme?.015:driver.reaction*(.71-.19*level)
     this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
-    this.desired=driver.top+12.6*level+(difficulty===2?(i===0?25:12):0)
+    this.desired=this.extreme?driver.top*2.4:driver.top+12.6*level
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
     weather(s,this)
@@ -147,8 +146,8 @@ export function raceAfterFinish(s,dt){
 function pace(t,level){
   const p=t.driver,u=max(0,t.speed)
   const dampness=t.wetness*(1-.53*t.lamps)
-  const grip=(p.grip+2.18*level)*(1.077-.085*dampness-.025*t.rain)
-  const decel=(p.brake+2.12*level)*(1.06-.078*dampness)
+  const grip=(p.grip+2.18*level)*(t.extreme?1.5:1)*(1.077-.085*dampness-.025*t.rain)
+  const decel=(p.brake+2.12*level)*(t.extreme?1.5:1)*(1.06-.078*dampness)
   const margin=9.7+u*.247
   let limit=t.desired*t.desired
   for(let i=0;i<=246;i+=6){
@@ -203,12 +202,12 @@ function plan(s,t){
   // approaching cars from behind and the intended side of other passers.
   if(leader&&t.time>t.commit&&t.d>34&&gap>5.7){
     const v=leadingSpeed(leader),closure=max(0,u-v)
-    if(gap<min(125,40+closure*2.07)&&
+    if(gap<min(125,(t.extreme?75:40)+closure*2.07)&&
         (v<free-.86||closure>1.2||leader.wrecked||leader.delay>.12)){
       const choice=abs(leader.l)>.56?-sign(leader.l):side
       if(openSide(s,t,choice,gap,leader)){
         side=choice
-        t.commit=t.time+2.42
+        t.commit=t.time+(t.extreme?3.2:2.42)
       }
     }
   }
