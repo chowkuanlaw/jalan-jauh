@@ -6,5 +6,6 @@ export function savedDifficulty(value){
   return Math.max(0,difficultyNames.indexOf(value))
 }
 
-// The road and circuit pace models were tuned at 0 (Club) and 1 (Pro).
-export const driverSkill=difficulty=>difficulty-1
+// Keep Easy unchanged; Medium exceeds the old Club pace and Hard exceeds Pro.
+// Bound the skill to keep reaction time and braking models in a sensible range.
+export const driverSkill=difficulty=>[-1,.7,1.8][difficulty]??-1
