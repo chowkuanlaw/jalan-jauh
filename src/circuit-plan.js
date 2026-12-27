@@ -1,5 +1,6 @@
 // How the computer drivers race on the circuit. They follow the racing line,
 // brake for the bends on it, and use the width of the track to go past.
+import {driverSkill} from './difficulty.js'
 import {clamp,curve,gapTo,halfWidth,lineCurve,racingLine,smooth} from './route.js'
 const {abs,ceil,cos,max,min,sign,sin,sqrt}=Math
 
@@ -44,7 +45,7 @@ function grandPrixPace(t,level){
   return sqrt(v2)
 }
 export function circuitPlan(s,t){
-  const race=s.race,u=max(0,t.speed),free=circuitPace(t,race.difficulty)
+  const race=s.race,u=max(0,t.speed),free=circuitPace(t,driverSkill(race.difficulty))
   const ahead=t.d+u*.42,line=racingLine(ahead)
   const edgeL=1.35-halfWidth(ahead,-1),edgeR=halfWidth(ahead,1)-1.35
   let target=free,lane=line,low=edgeL,high=edgeR,leader=null,lead=Infinity

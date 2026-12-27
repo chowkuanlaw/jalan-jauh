@@ -1,3 +1,4 @@
+import {difficultyNames,driverSkill} from './difficulty.js'
 import {climate} from './climate.js'
 import {damp,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
@@ -8,7 +9,7 @@ import {circuitPlan,circuitSteer} from './circuit-plan.js'
 import {GRID_L,LENGTH,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt,exp}=Math
-export const difficultyNames=['Club','Pro']
+export {difficultyNames}
 export const raceGrid=[
   {name:'A. Zikri',carId:1,tint:1},
   {name:'Wei Han',carId:0,tint:4},
@@ -41,7 +42,8 @@ function weather(s,t){
 // Use the same engine, tyres, gearbox, brakes, active aero and suspension
 // as Drive. The speed alias exposes the ordinary traffic collision API.
 class Opponent {
-  constructor(s,i,level,slot=i,garage=null){
+  constructor(s,i,difficulty,slot=i,garage=null){
+    const level=driverSkill(difficulty)
     const driver=this.driver=drivers[i]
     const entry=garage==null?raceGrid[i]:{...raceGrid[i],carId:garageCars[garage].base,tint:garageCars[garage].tint}
     this.name=entry.name
@@ -68,7 +70,7 @@ class Opponent {
     this.assist='tour'
     this.autopilot=true
     this.manual=false
-    this.reaction=driver.reaction*(level ? .52:.71)
+    this.reaction=driver.reaction*(.71-.19*level)
     this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
     this.desired=driver.top+12.6*level
     this.targetSpeed=0
@@ -90,7 +92,7 @@ function entry(name,grid,carId,tint,d,car){
 // In a Grand Prix car on the circuit the others drive them too.
 export const grandPrixRivals=garage=>garageCars.map((c,i)=>c.formula&&i!==garage?i:-1).filter(i=>i>=0).slice(0,raceGrid.length)
 export function resetRace(s){
-  const level=s.difficulty===1?1:0
+  const level=Number.isInteger(s.difficulty)&&difficultyNames[s.difficulty]?s.difficulty:0
   if(s.roomGrid){roomRace(s,level);return}
   const order=[],rivals=onCircuit&&s.formula?grandPrixRivals(s.garage):null
   s.traffic=[]
@@ -175,7 +177,7 @@ function openSide(s,t,side,gap,leader){
 function plan(s,t){
   if(onCircuit){circuitPlan(s,t);return}
   const race=s.race,u=max(0,t.speed)
-  const free=pace(t,race.difficulty)
+  const free=pace(t,driverSkill(race.difficulty))
   let target=free,side=t.side,leader=null,gap=Infinity,close=false
   for(const row of race.order){
     const b=row.car||s
