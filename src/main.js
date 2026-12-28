@@ -13,16 +13,19 @@ import {designFor,normalizedPaint} from './livery.js'
 import {SectorBook} from './sectors.js'
 import {Trial} from './trial.js'
 import {climate} from './climate.js'
-import {onCircuit,lapChoices} from './venue.js'
+import {onCircuit,onCity,lapChoices} from './venue.js'
 import {Drive,TICK} from './drive.js'
 import {garageCars,chassisOf,colours,paint} from './motor.js'
-import {clamp,tunnelShade,sections,STAGE} from './route.js'
+import {clamp,tunnelShade,sections,sprints,LENGTH,FINISH,ORIGIN,STAGE} from './route.js'
 import {Input} from './input.js'
 import {HUD} from './hud.js'
 import {Menu} from './menu.js'
 import {Duo} from './duo.js'
 import {Room,roomCode} from './room.js'
 import {AudioDirector,tracks} from './audio.js'
+import {ArcadeHud} from './arcade-hud.js'
+import {DAILY,Wallet,buildOf,money,racePrize,starters,stuntPay} from './economy.js'
+import {chasePay} from './police.js'
 
 const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
@@ -33,20 +36,22 @@ function settings(){
   const p={
     sky:0,weather:0,layout:0,difficulty:0,camera:0,car:3,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:false,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
-    muted:false,laps:0,litar:0,bestLap:0,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
+    muted:false,laps:0,sprint:0,litar:0,bestLap:0,kota:0,bestLapKota:0,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
   }
   if(staging)return p
+  p.fresh=true
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1,laps:2}
+  delete p.fresh
+  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,sky:2,weather:3,car:garageCars.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2,track:tracks.length-1,laps:lapChoices.length-1,sprint:4}
   for(const key in p){
     if(key==='difficulty'){p.difficulty=savedDifficulty(data.difficulty);continue}
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
     if(typeof p[key]==='number'&&Number.isFinite(value)){
       if(key in caps)p[key]=clamp(Math.round(value),0,caps[key])
-      else p[key]=clamp(value,0,['best','litar','bestLap'].includes(key)?1e6:1)
+      else p[key]=clamp(value,0,['best','litar','bestLap','kota','bestLapKota'].includes(key)?1e6:1)
     }
   }
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
@@ -63,12 +68,19 @@ function fatal(e){
 export class Strada {
   constructor(){
     this.prefs=settings()
+    // Cars from before they had prices stay with their driver.
+    this.wallet=new Wallet(staging,this.prefs.fresh?null:this.prefs.car)
+    delete this.prefs.fresh
+    if(!this.wallet.owns(this.prefs.car))this.prefs.car=starters.at(-1)
+    const sprint=Number(params.get('sprint')??NaN)
+    if(sprints[sprint])this.prefs.sprint=sprint
     const level=difficultyNames.findIndex(name=>name.toLowerCase()===params.get('difficulty'))
     if(params.get('mode')==='race'&&level>=0)this.prefs.difficulty=level
     const asked=lapChoices.indexOf(Number(params.get('laps')))
     if(asked>=0)this.prefs.laps=asked
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
+    this.arcade=new ArcadeHud(this.hud)
     this.state=new Drive((type,data)=>this.event(type,data))
     this.trial=new Trial()
     this.sectors=new SectorBook(staging)
@@ -106,7 +118,13 @@ export class Strada {
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
       .then(()=>{this.state.sampleWater=game.trails.sample=this.audio.sonic.water})
     // The landing page links straight to a car or a stage.
-    const car=garageCars[Number(params.get('car')??NaN)]?Number(params.get('car')):this.prefs.car
+    let car=garageCars[Number(params.get('car')??NaN)]?Number(params.get('car')):this.prefs.car
+    // Any car may be driven in a room, where all of them are standard.
+    if(!this.wallet.owns(car)&&!params.has('room')){
+      const name=garageCars[car].name
+      car=this.prefs.car
+      setTimeout(()=>this.hud.toast(name+' is still at the dealer. See Change car.',5),900)
+    }
     if(car)await this.select(car)
     else{this.prefs.car=0;this.applyDesign()}
     this.applyPrefs()
@@ -137,6 +155,7 @@ export class Strada {
         else if(room==='new')this.room.act('create')
         else if(roomCode(room))this.room.enter(roomCode(room),false)
       }else if(mode==='race'||mode==='trial')this.restart(0,mode)
+      else if(mode==='chase')this.startChase(Number(params.get('stage'))*STAGE||0)
       else if(!onCircuit&&/^[1-5]$/.test(params.get('stage')??''))this.restart(Number(params.get('stage'))*STAGE,'drive')
     }
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
@@ -176,8 +195,10 @@ export class Strada {
     })
   }
   // The best complete run here, kept apart for the road and the circuit.
-  get best(){return this.prefs[onCircuit?'litar':'best']}
-  set best(v){this.prefs[onCircuit?'litar':'best']=v}
+  get best(){return this.prefs[onCity?'kota':onCircuit?'litar':'best']}
+  set best(v){this.prefs[onCity?'kota':onCircuit?'litar':'best']=v}
+  get lapRecord(){return this.prefs[onCity?'bestLapKota':'bestLap']}
+  set lapRecord(v){this.prefs[onCity?'bestLapKota':'bestLap']=v}
   installStudio(){
     const g=this.game,s=this.state
     g.scale=1;g.nature.density=1;g.resize()
@@ -206,6 +227,9 @@ export class Strada {
     this.finish.cancel()
     this.state.difficulty=this.room.active?this.room.setup.difficulty:this.prefs.difficulty
     this.state.laps=lapChoices[this.room.active?this.room.setup.laps:this.prefs.laps]
+    this.state.sprint=this.room.active?0:this.prefs.sprint
+    this.prize=null
+    this.tuneCar(mode)
     this.state.reset(distance,mode)
     if(mode==='race'&&!this.room.active)this.launch.arm()
     else this.launch.cancel()
@@ -226,11 +250,33 @@ export class Strada {
     this.menu.close()
     this.applyPrefs()
   }
+  // Upgrades count everywhere except against other people and the clock.
+  tuneCar(mode=this.state.mode){
+    this.state.build=this.room?.active||mode==='trial'||this.state.pair?null:buildOf(this.state.garage,this.wallet.levels[this.state.garage])
+  }
+  startChase(d=this.state.d){
+    this.restart(onCircuit?120:clamp(d,900,LENGTH-9000),'chase')
+    this.arcade.stunt('Lose the polis','','Stay out of sight to escape',false,4)
+  }
+  pay(amount){
+    if(staging||!(amount>0))return 0
+    this.arcade.paid()
+    return this.wallet.earn(amount)
+  }
+  challenge(id,amount){
+    if(staging)return
+    if(this.wallet.progress(id,amount)){
+      this.arcade.paid()
+      this.arcade.stunt('Daily challenge done','+'+money(DAILY),this.wallet.challenge.text,false,3.4)
+    }
+  }
   async select(id){
+    if(!this.wallet.owns(id)&&!this.room.active){this.hud.toast('Buy this car first');return}
     if(id===this.state.garage||(this.state.competing||this.state.racing)&&this.state.started)return
     await this.game.changeCar(id,this.prefs.paints[id])
     this.state.select(chassisOf(id),id)
-    this.prefs.car=id
+    if(this.wallet.owns(id))this.prefs.car=id
+    this.tuneCar()
     this.applyDesign()
     this.save()
     this.invalidate()
@@ -279,11 +325,12 @@ export class Strada {
     s.manual=p.gearbox===1
     if(!s.manual)s.request=0
     if(!s.competing)s.difficulty=p.difficulty
-    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair
+    s.trafficEnabled=(p.traffic||s.chasing)&&!s.racing&&!s.competing&&!s.pair
     s.updateTraffic(0)
     this.trial.show(s,p.rival)
     this.audio.apply()
-    this.hud.bestLap=p.bestLap
+    this.tuneCar()
+    this.hud.bestLap=this.lapRecord
     this.hud.updatePrefs(p)
     this.hud.nextMap=0
     this.save()
@@ -375,6 +422,7 @@ export class Strada {
     if(name==='pilot'){
       if(s.competing)this.hud.toast('Cruise is off during races')
       else if(s.racing)this.hud.toast('Cruise is off during time trials')
+      else if(s.chasing)this.hud.toast('No cruise with the polis behind you')
       else s.toggleCruise()
     }
     if(name==='camera'){
@@ -394,6 +442,31 @@ export class Strada {
   event(type,data){
     const {state:s,hud,game:g}=this
     this.audio.cue(type,data)
+    if(type==='stunt'){
+      this.arcade.stunt(data.label,'+'+data.points,data.combo>1?'Combo ×'+data.combo:'')
+      if(['near','pass','takedown'].includes(data.kind))this.challenge(data.kind,1)
+      if(data.kind==='drift')this.challenge('drift',data.points)
+      return
+    }
+    if(type==='bank'){
+      const won=this.pay(stuntPay(data))
+      if(won)this.arcade.stunt('Banked '+data.toLocaleString('en-US'),'+'+money(won),'',false,1.7)
+      this.challenge('bank',data)
+      return
+    }
+    if(type==='comboLost'){this.arcade.stunt('Combo lost','−'+data.toLocaleString('en-US'),'',true);return}
+    if(type==='police'){
+      const word={unit:'Polis unit joining',heat:'Wanted level '+s.police.heat,roadblock:'Roadblock ahead'}[data]
+      if(word)this.arcade.stunt(word,'',data==='roadblock'?'Find the gap':'',data!=='unit',2)
+      return
+    }
+    if(type==='chaseEnd'){
+      this.prize=this.pay(chasePay(s.police))
+      if(data==='escaped')this.challenge('escape',1)
+      this.menu.show('chaseEnd')
+      return
+    }
+    if(type==='nitro')return
     if(type==='blowout')this.input.feedback.blowout()
     if(type==='impact'){
       hud.expire(Infinity)
@@ -424,15 +497,22 @@ export class Strada {
       this.journey.finish(s)
       this.sectors.finish(s,this.trial,this.prefs.rival)
       this.trial.finish(s,this.record,!staging)
-      if(s.competing)this.finish.begin()
+      if(s.competing){
+        const r=s.race
+        if(!r.room){
+          this.prize=this.pay(racePrize(r.place,r.difficulty,FINISH-ORIGIN,r.player.out))
+          if(r.place===1&&!r.player.out&&r.difficulty>0)this.challenge('win',1)
+        }
+        this.finish.begin()
+      }
       else this.menu.show('finish')
     }
   }
   lapDone(s){
-    const time=s.sectorTimes.at(-1),best=this.prefs.bestLap
+    const time=s.sectorTimes.at(-1),best=this.lapRecord
     this.newBest=!staging&&time>30&&(!best||time<best)&&(s.entry===0||s.sectorTimes.length>1)
-    if(this.newBest){this.prefs.bestLap=time;this.save()}
-    this.hud.bestLap=this.prefs.bestLap
+    if(this.newBest){this.lapRecord=time;this.save()}
+    this.hud.bestLap=this.lapRecord
   }
   measure(now,dt){
     const f=this.stats
@@ -483,7 +563,7 @@ export class Strada {
     }
     // A shared race never waits for one driver's menu.
     const live=this.room.racing
-    if(live&&this.menu.page)for(const k of ['throttle','turn','brake','hand'])input[k]=0
+    if(live&&this.menu.page)for(const k of ['throttle','turn','brake','hand','nitro'])input[k]=0
     if(g.look.update(input,seconds,!!this.menu.page,this.reducedMotion.matches))this.invalidate()
     const parked=!s.pair&&!s.time&&!s.started&&!s.autopilot&&s.rain<.01&&
       !input.brake&&!input.hand&&!input.throttle&&!input.turn
@@ -517,7 +597,7 @@ export class Strada {
       this.journey.checkpoint(s)
       this.input.feedback.flush(now)
       if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)
-      const active=!!s.pair||live||after||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing)&&s.started
+      const active=!!s.pair||live||after||s.wrecked||s.autopilot||Math.abs(s.vel)>.12||s.idle<1.6||(s.racing||s.competing||s.chasing)&&s.started
       if(!active&&!this.dirty&&now-this.lastDraw<65)return
       if(!this.pacer.present(now,frameRates[this.prefs.frameLimit],this.dirty||s.finished))return
       if(active)this.measure(now,(now-this.lastDraw)*.001)
@@ -526,12 +606,13 @@ export class Strada {
       if(!this.hud.root.hidden){
         if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
         this.hud.update(s,now,this.fps)
+        this.arcade.update(s,this.wallet,now)
         this.finish.show(s)
       }
     }else{
       if(!this.menu.page&&this.dirty){
         this.audio.update(s)
-        if(!this.hud.root.hidden)this.hud.update(s,now,0)
+        if(!this.hud.root.hidden){this.hud.update(s,now,0);this.arcade.update(s,this.wallet,now)}
       }
       this.hud.expire(now)
       if(turning&&!this.pacer.present(now,frameRates[this.prefs.frameLimit],false))return

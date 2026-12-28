@@ -17,6 +17,8 @@ import {loadLampGlass} from './lamp-glass.js'
 import {SunCache} from './sun-cache.js'
 import {circuitMaterials} from './circuit-surface.js'
 import {buildCircuit,drawBoards} from './circuit-world.js'
+import {buildCity,citySheet} from './city-world.js'
+import {onCity} from './venue.js'
 
 const files=['weather','chip','fields','beads','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
 // Stands in for scenery the circuit does not have.
@@ -47,7 +49,7 @@ export class CircuitRenderer extends Renderer{
     this.preloadMaps=Object.keys(maps)
     this.rig=new LightRig(maps)
     this.u=this.rig.u
-    this.u.rangeHeight.value=.36 // low hills, far away
+    this.u.rangeHeight.value=onCity?.2:.36 // low hills, far away
     this.u.lagoMap={value:null};this.u.lagoVP={value:new T.Matrix4()}
     this.sky=makeSky(this.u)
     this.scene.add(this.sky)
@@ -71,9 +73,9 @@ export class CircuitRenderer extends Renderer{
     this.cubeCam=new T.CubeCamera(.11,1300,this.cubeTarget)
     this.u.probe.value=this.cubeTarget.texture
     this.cubeCam.layers.enable(1);this.cubeCam.layers.enable(3)
-    this.materials=circuitMaterials(this.u,drawBoards())
+    this.materials=circuitMaterials(this.u,onCity?citySheet():drawBoards())
     this.nature.depth=this.materials.treeDepth
-    const world=this.world=buildCircuit(this.materials)
+    const world=this.world=(onCity?buildCity:buildCircuit)(this.materials)
     this.stage.add(world)
     // Nothing in the world moves.
     world.updateMatrixWorld(true)

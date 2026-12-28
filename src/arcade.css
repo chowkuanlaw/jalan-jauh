@@ -1,0 +1,53 @@
+/* Nitro, stunts, ringgit and the chase, over the driving instruments. */
+#arcade{position:absolute;inset:0;font-size:var(--type);z-index:2;pointer-events:none}
+#nitroBar{position:absolute;right:calc(var(--edge)*.75 + var(--dial) + .7em);bottom:calc(var(--bottom)*.8);width:.62em;height:calc(var(--dial)*.62);border-radius:.4em;background:#0b1218a8;box-shadow:inset 0 0 0 1px #ffffff40,0 1px 6px #0006;overflow:hidden}
+#nitroBar i{position:absolute;inset:auto 0 0;height:100%;transform-origin:bottom;background:linear-gradient(#8ff3ff,#2f8dff);transform:scaleY(.5)}
+#nitroBar.full i{background:linear-gradient(#fff3bd,#ffb21f)}
+#nitroBar.on i{background:linear-gradient(#fff,#58d8ff);filter:brightness(1.2)}
+#nitroKey{position:absolute;right:calc(var(--edge)*.75 + var(--dial) + .3em);bottom:calc(var(--bottom)*.8 + var(--dial)*.62 + .4em);font-size:.56em;font-weight:600;letter-spacing:.08em;text-align:right}
+#tow{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);font-size:.72em;font-weight:600;letter-spacing:.14em;color:#a5f0ff;opacity:0;transition:opacity .2s}
+#tow.on{opacity:1}
+#stunt{position:absolute;left:50%;top:25%;transform:translateX(-50%);text-align:center;white-space:nowrap;opacity:0;transition:opacity .3s}
+#stunt.on{opacity:1;transition:none}
+#stunt b{display:block;font-size:1.14em;font-weight:700;font-style:italic}
+#stunt strong{display:block;font-size:1.7em;font-weight:800;font-style:italic;line-height:1.05;color:var(--accent)}
+#stunt small{font-size:.72em;font-weight:600;color:#dff7ff}
+#stunt.lost strong,#stunt.lost b{color:#ff8a70}
+#stunt.pop{animation:stuntPop .22s cubic-bezier(.16,1,.3,1)}
+@keyframes stuntPop{from{transform:translateX(-50%) scale(1.28)}to{transform:translateX(-50%)}}
+#cash{position:absolute;right:var(--edge);top:calc(var(--bottom) + 2.7em);font-size:.8em;font-weight:600;color:#ffe08a;transition:color .3s}
+.inEvent #cash{top:calc(var(--bottom) + 5.6em)}
+#stunt strong:empty{display:none}
+#cash.up{color:#9dffb8}
+#chase{position:absolute;left:50%;top:var(--bottom);transform:translateX(-50%);display:grid;justify-items:center;gap:.3em;padding:.42em .95em .5em;border-radius:.5em;background:#0a1016a6;min-width:13em}
+#chase[hidden]{display:none}
+#stars{font-size:1.16em;letter-spacing:.14em;line-height:1;color:#ffffff3d}
+#stars i{font-style:normal;color:#ffc93d}
+#bounty{font-size:.76em;font-weight:600}
+.meter{position:relative;width:100%;height:.34em;border-radius:.2em;background:#ffffff26;overflow:hidden}
+.meter i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:#ff4b3e}
+.meter.free i{background:#58e08c}
+#chaseWord{font-size:.66em;font-weight:700;letter-spacing:.1em}
+#chase.danger{box-shadow:0 0 0 2px #ff4b3e}
+#rush{position:fixed;inset:0;opacity:0;z-index:-1;background:radial-gradient(ellipse at 50% 46%,transparent 42%,#4fb4ff30 78%,#9fdcff66 100%)}
+#polisGlow{position:fixed;inset:0;opacity:0;z-index:-1;background:linear-gradient(90deg,#ff1f2f66,transparent 22%,transparent 78%,#2a62ff66)}
+#polisGlow.swap{background:linear-gradient(90deg,#2a62ff66,transparent 22%,transparent 78%,#ff1f2f66)}
+#touch .sideKeys{display:grid;gap:.4rem;justify-items:center;align-self:flex-end}
+#touch button[data-hold="nitro"]{width:max(48px,calc(var(--u)*.95));height:max(48px,calc(var(--u)*.95));border-radius:50%;color:#8fe9ff;font-weight:800;font-size:13px;letter-spacing:.04em}
+#touch button[data-hold="nitro"].pressed{background:#39b6ff;color:#06202e}
+@media (pointer:coarse){
+  #nitroKey{display:none}
+  #hud #nitroBar{right:calc(var(--safeR) + var(--dial) + .45em);bottom:calc(var(--safeB) + var(--u)*1.74 + 10px);height:calc(var(--dial)*.7)}
+  #hud #cash{right:var(--safeR);top:calc(var(--bottom) + 48px)}
+  #hud.inEvent #cash{top:calc(var(--bottom) + 98px)}
+  #hud #tow{bottom:34%}
+}
+@media (pointer:coarse) and (max-width:645px){
+  #hud #chase{top:calc(var(--bottom) + 58px);min-width:11em}
+  #hud #stunt{top:27%}
+}
+@media (prefers-reduced-motion:reduce){#stunt.pop{animation:none}#polisGlow,#rush{display:none}}
+.priceTag{color:#ffd76e;font-weight:600}
+.partLevels{letter-spacing:.12em;color:#ffffff52}.partLevels i{font-style:normal;color:#ffd164}
+.payout{display:grid;gap:.2em;margin:.6em 0 1em}.payout div{display:flex;justify-content:space-between;gap:2em}
+.payout b{color:#ffe08a}.payout .total{border-top:1px solid #ffffff33;padding-top:.4em;font-weight:600}

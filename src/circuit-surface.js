@@ -4,6 +4,8 @@ import * as T from 'three'
 import {common} from './light.js'
 import {glint} from './surface.js'
 import {LINE,STAGE} from './route.js'
+import {onCity} from './venue.js'
+const city=onCity?'#define CITY\n':''
 
 const project=/*glsl*/`
   vec3 eyeRelative=mat3(viewMatrix)*(P-cameraPosition);
@@ -23,7 +25,7 @@ void main(){
 }`
 // edges: half width left, right, kerb left, right.
 // sides: distance to the barrier left, right, racing line, braking.
-const trackFragment=glint+/*glsl*/`
+const trackFragment=city+glint+/*glsl*/`
 varying vec3 P,N;
 varying vec2 coord;
 varying vec4 vEdges,vSides;
@@ -125,6 +127,13 @@ void main(){
   vec3 stones=vec3(.588,.536,.452)*(.76+.55*texture2D(chip,P.xz*.52).b*(1.-smoothstep(20.,90.,dist))+.24*smoothstep(20.,90.,dist))*(.93+.1*rake*(1.-smoothstep(.25,1.2,fd)));
   stones*=.93+.16*broad.g;
   base=mix(base,stones,gravel);
+  #ifdef CITY
+  // Four lanes with broken lines, and plain concrete up to the wall.
+  base=mix(base,vec3(.34,.335,.33)+grain*.14,off);
+  float dash=smoothstep(.30,.30-fd/9.,abs(fract(d/9.)-.3));
+  float marksOn=dash*max(band(lane-3.5,.07,fw),band(coord.x,.07,fw))*(1.-smoothstep(.5,2.,fw));
+  base=mix(base,vec3(.82,.81,.77)+grain*.15,marksOn*.85*(1.-off));
+  #endif
   base*=1.-mix(.10,.19,hard)*moisture-.16*puddle;
 
   if(passId>.5){
@@ -149,6 +158,16 @@ void main(){
       ao*=a;
     }
   }
+  #ifdef CITY
+  // Pools of warm light under the lamps on alternate sides.
+  float cell=floor(d/19.);
+  for(int i=-1;i<=1;i++){
+    float n=cell+float(i),s=mod(n,2.)*2.-1.;
+    vec2 q=vec2(d-(n+.5)*19.,(coord.x-s*5.2)*1.05);
+    float f=1.+dot(q,q)*.026;
+    artificial+=vec3(1.,.73,.44)*1.05/(f*f);
+  }
+  #endif
   vec2 bump=((rock.rg-.5)*.87+(grit.rg-.5)*.36)*mix(.5,1.,hard)+(top.br-.5)*.21;
   bump.y+=onKerb*cos(d*7.854)*.7*(1.-smoothstep(.12,.4,fd));
   vec3 nr=normalize(norm+vec3(bump.x,0.,bump.y)*(.273-.208*puddle));
@@ -183,7 +202,7 @@ void main(){
   P=position;N=normal;
   ${project}
 }`
-const landFragment=/*glsl*/`
+const landFragment=city+/*glsl*/`
 varying vec3 P,N;
 uniform float damp;
 void main(){
@@ -199,12 +218,15 @@ void main(){
   vec4 crown=texture2D(fields,P.xz*.011);
   c=mix(c,vec3(.075,.125,.052)*(.7+.8*crown.g),estate*.85);
   c*=1.-.13*damp;
+  #ifdef CITY
+  c=vec3(.15,.15,.16)*(.8+.4*mid.g);
+  #endif
   c*=ambientLight(n,P)+keyLight*(.3+.42*sat(dot(n,sun)))*(passId>.5?1.:surfaceLight(P,n));
   gl_FragColor=vec4(aerial(c,P),1.);
 }`
 
 // ---- barriers, stands, buildings. kind picks a pattern, see kinds below.
-export const kinds={plain:0,rail:1,tyre:2,crowd:3,fence:4,sign:5,glass:6,cloth:7,lamp:8,tarmac:9}
+export const kinds={plain:0,rail:1,tyre:2,crowd:3,fence:4,sign:5,glass:6,cloth:7,lamp:8,tarmac:9,tower:10,neon:11}
 const solidVertex=/*glsl*/`
 invariant gl_Position;
 attribute vec3 tone;
@@ -217,7 +239,7 @@ void main(){
   P=position;N=normal;vTone=tone;coord=place;vKind=kind;
   ${project}
 }`
-const solidFragment=/*glsl*/`
+const solidFragment=city+/*glsl*/`
 varying vec3 P,N,vTone;
 varying vec2 coord;
 varying float vKind;
@@ -232,6 +254,7 @@ void main(){
   float dist=length(cameraPosition-P);
   vec3 c=vTone;
   float gloss=0.,through=0.,glow=0.;
+  vec3 windows=vec3(0.);
   if(k==4){
     // Catch fence. Up close the mesh, further away just a haze.
     vec2 q=abs(fract(vec2(coord.x+coord.y,coord.x-coord.y)*8.)-.5);
@@ -297,6 +320,23 @@ void main(){
     float g=texture2D(chip,P.xz*.33).b;
     c*=.86+.28*g;
     c*=1.-.16*damp;
+  }else if(k==10){
+    // Offices and flats: some windows lit, some blinds down, floor by floor.
+    vec2 q=coord/vec2(1.9,3.1),id=floor(q),f=fract(q);
+    float tint=floor(vTone.r*300.+.5)+floor(vTone.b*170.+.5)*3.;
+    float h=hash21(id+tint),g=hash21(id*1.7+11.3+tint),row=hash21(vec2(id.y,tint));
+    float lit=step(h,.30+.34*step(.62,row));
+    vec2 w=max(fwidth(q),vec2(.001));
+    vec2 e=smoothstep(vec2(.14)-w,vec2(.14)+w,f)*(1.-smoothstep(vec2(.86,.74)-w,vec2(.86,.74)+w,f));
+    float far=smoothstep(.35,1.4,max(w.x,w.y));
+    vec3 room=mix(vec3(1.,.77,.44),vec3(.70,.86,1.),step(.66,g))*(.45+.65*fract(h*17.));
+    windows=mix(room*lit*e.x*e.y,vec3(.86,.75,.55)*.17,far);
+    windows*=step(1.2,coord.y);
+    gloss=.25;
+  }else if(k==11){
+    vec4 t=texture2D(board,coord);
+    c=t.rgb;windows=back?vec3(0.):t.rgb*1.05;
+    if(back)c=vec3(.12);
   }else c*=.95+.1*texture2D(fields,(P.xz+P.y)*.09).g;
   float light=passId>.5?1.:surfaceLight(P,n);
   float face=dot(n,sun);
@@ -309,6 +349,10 @@ void main(){
     col+=keyLight*light*gloss*pow(sat(dot(r,sun)),60.)*.6;
   }
   col=mix(col,vTone*1.25,glow*.85*float(k==8));
+  #ifdef CITY
+  if(k!=8&&k!=11)col+=c*vec3(.50,.38,.27)*(.25+.75*exp(-max(0.,P.y-16.)*.06));
+  #endif
+  col+=windows;
   gl_FragColor=vec4(aerial(col,P),1.);
 }`
 

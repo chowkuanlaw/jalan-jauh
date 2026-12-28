@@ -5,7 +5,7 @@ import {packPace,packSpeed} from './pack.js'
 import {clamp,curve,gapTo,halfWidth,lineCurve,racingLine,smooth} from './route.js'
 const {abs,ceil,cos,max,min,sign,sin,sqrt}=Math
 
-const forward=t=>t.vel*cos(t.yaw)-t.sideVel*sin(t.yaw)
+const forward=t=>(t.vel??t.speed)*cos(t.yaw)-t.sideVel*sin(t.yaw)
 // Keep the three kinds of car close enough to race each other.
 const balance=[.5,-.1,1.15]
 const room=t=>2.5+min(1.1,1.7*abs(sin(t.yaw)))
@@ -46,13 +46,13 @@ function grandPrixPace(t,level,reserve){
   return sqrt(v2)
 }
 export function circuitPlan(s,t){
-  const race=s.race,u=max(0,t.speed),free=packSpeed(s,t,circuitPace(t,driverSkill(race.difficulty),packPace(s,t)))
+  const race=s.race,field=s.civils?race.order.concat(s.civils.map(car=>({car}))):race.order,u=max(0,t.speed),free=packSpeed(s,t,circuitPace(t,driverSkill(race.difficulty),packPace(s,t)))
   const ahead=t.d+u*.42,line=racingLine(ahead)
   const edgeL=1.35-halfWidth(ahead,-1),edgeR=halfWidth(ahead,1)-1.35
   let target=free,lane=line,low=edgeL,high=edgeR,leader=null,lead=Infinity
   // Off the grid, keep to the starting column until the field has spread out.
   if(t.d<110)lane=t.side*3.4+(line-t.side*3.4)*smooth(60,110,t.d)
-  for(const row of race.order){
+  for(const row of field){
     const b=row.car||s
     if(b===t||b.finished||b.active===false)continue
     const dz=gapTo(b.d,t.d),v=forward(b)
@@ -80,7 +80,7 @@ export function circuitPlan(s,t){
     }
   }
   if(low<=high)lane=clamp(lane,low,high)
-  for(const row of race.order){
+  for(const row of field){
     const b=row.car||s
     if(b===t||b.finished||b.active===false)continue
     const dz=gapTo(b.d,t.d)

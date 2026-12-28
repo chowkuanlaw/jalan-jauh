@@ -1,5 +1,6 @@
 import {icon} from './icons.js'
 import {clamp} from './route.js'
+import {onCity} from './venue.js'
 
 export const touchLabels={
   steering:['Slider','Buttons'],
@@ -47,12 +48,13 @@ export const groups=[
   ]]
 ]
 export function lockReason(app,key){
-  const s=app.state,event=s.racing||s.competing
+  const s=app.state,event=s.racing||s.competing||s.chasing
   if(app.room?.active&&['weather','sky'].includes(key))return 'Set in the room'
   if(app.room?.active&&['traffic','rival','cinematic'].includes(key))return 'Multiplayer'
   if(s.pair&&['weather','sky'].includes(key))return 'Set by host'
   if(s.pair&&['traffic','rival','cinematic'].includes(key))return 'Private drive'
-  if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':'Off in race'
+  if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':s.chasing?'Set by the chase':'Off in race'
+  if(onCity&&key==='sky')return 'Always night here'
   if(key==='cinematic'&&app.reducedMotion.matches)return 'Reduced motion'
   if(key==='reach'&&app.prefs.steering===1)return 'Slider only'
   if(key==='fullscreen'&&document.fullscreenEnabled===false)return 'Unavailable'

@@ -1,10 +1,13 @@
 import {variantAt,localTint} from './fleet.js'
-import {onCircuit} from './venue.js'
+import {onCircuit,onCity} from './venue.js'
+import {resetPolice,stepPolice} from './police.js'
+import {circuitPace} from './circuit-plan.js'
+import {overtake} from './boost.js'
 import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {LENGTH,gapTo,curve,heading,random,clamp,ranges,towns} from './route.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
@@ -38,12 +41,80 @@ function stream(s,start){
   s.nextSouth=spacing(rng,-1)
   s.nextTrafficPlan=0
 }
+// ---- the city: four lanes one way, slower cars to thread between
+const lanes=[-5.2,-1.75,1.75,5.2]
+const cityTraffic=s=>onCity&&!s.pair&&!s.race?.room&&(s.competing||s.mode==='chase'||s.trafficEnabled&&!s.racing)
+function cityCar(rng,d){
+  const t=createCar(rng,d,1),i=Math.floor(rng()*4)
+  Object.assign(t,{lane:i,l:lanes[i],targetLane:lanes[i],speed:15+rng()*8+i*.9,change:4+rng()*14})
+  t.desired=t.speed
+  return t
+}
+function resetCity(s,start){
+  s.civils=null
+  if(!cityTraffic(s))return
+  const rng=s.trafficRandom=random(977+Math.floor(start/40))
+  s.civils=[]
+  s.cityGap=s.competing?105:52
+  for(let d=start+(s.competing?320:70);d<start+ahead;d+=s.cityGap*(.5+rng()))s.civils.push(cityCar(rng,d))
+  s.nextCity=0
+}
+function planCity(s){
+  const list=s.civils
+  let far=-1e9
+  for(let i=list.length-1;i>=0;i--){
+    const t=list[i],gap=t.d-s.d
+    // In a race the road behind clears, so rivals can always come back.
+    if(!t.active||gap>ahead+90||gap<(s.competing?-34:-240)){t.active=false;list.splice(i,1)}
+    else far=max(far,gap)
+  }
+  if(far<ahead-s.cityGap&&s.d+ahead<LENGTH-(s.competing?900:20))list.push(cityCar(s.trafficRandom,s.d+ahead-s.cityGap*s.trafficRandom()*.4))
+  const others=[...list,...(s.competing?s.traffic:s.police?.cops??[]),s]
+  for(const t of list){
+    if(t.wrecked)continue
+    let target=min(t.desired,sqrt(6.2/max(.001,abs(curve(t.d+20)))))
+    let clear=true
+    t.change-=.1
+    const next=t.lane+(t.phase>3.14?1:-1)
+    for(const b of others){
+      if(b===t||b.active===false)continue
+      const gap=gapTo(b.d,t.d),v=b.vel??b.speed
+      if(gap>0&&gap<60&&abs(b.l-t.l)<2.2)target=min(target,follow(gap,t.speed,v))
+      if(lanes[next]!=null&&abs(b.l-lanes[next])<2.4&&gap> -34&&gap<26)clear=false
+    }
+    if(t.change<0){
+      t.change=8+t.phase*2;t.phase=(t.phase+2.3)%6.28
+      if(lanes[next]!=null&&clear)t.lane=next
+    }
+    t.targetSpeed=target
+    t.targetLane=lanes[t.lane]+.12*sin(t.phase+t.d*.02)
+  }
+}
+function stepCity(s,dt){
+  if(!s.civils)return
+  if(dt===0||s.time>=s.nextCity){s.nextCity=s.time+.1;planCity(s)}
+  for(const t of s.civils){
+    if(!t.active)continue
+    if(dt&&(s.started||!s.competing))moveCar(t,dt)
+    if(abs(t.d-s.d)>462)continue
+    if(dt&&s.competing)for(const b of s.traffic)if(!b.finished&&abs(gapTo(b.d,t.d))<5.5)vehicleContact(b,t,false)
+    if(!t.railPaint&&abs(t.l)>5.6)t.railPaint=paint(t.tint).toArray()
+    barrierContact(t,false,s.rails)
+    if(!s.competing)s.nearby.push(t)
+    const gap=t.d-s.d
+    if(!t.passed&&gap<0&&gap>-1.9&&s.vel>t.speed&&s.started&&abs(s.l-t.l)>1.881){
+      t.passed=true;s.passes++;s.event('pass',abs(s.l-t.l));overtake(s)
+    }
+  }
+}
 export function resetTraffic(s,start){
   s.race=null
+  resetPolice(s)
   if(s.competing)resetRace(s)
   else if(s.pair||onCircuit){s.traffic=[];s.streaming=false}
   else stream(s,start)
   s.nearby=[]
+  resetCity(s,start)
   s.nextPlan=0
   s.cruiseTarget=0
   s.cruiseLane=MIN_LANE
@@ -256,9 +327,20 @@ function moveCar(t,dt){
   if(t.d< -91||t.d>LENGTH+38)t.active=false
 }
 export function updateTraffic(s,dt){
-  if(s.competing)return stepRace(s,dt)
+  if(s.competing){
+    if(s.civils)stepCity(s,dt)
+    return stepRace(s,dt)
+  }
   const near=s.nearby
   near.length=0
+  if(onCity&&!s.pair){
+    if(!cityTraffic(s))s.civils=null
+    else if(!s.civils)resetCity(s,s.d)
+    stepCity(s,dt)
+    if(s.police)stepPolice(s,dt)
+    else near.sort((a,b)=>abs(a.d-s.d)-abs(b.d-s.d))
+    return
+  }
   if(s.pair){
     const t=s.pair.peer
     s.pair.step(s,dt)
@@ -267,11 +349,12 @@ export function updateTraffic(s,dt){
     if(t.active&&abs(t.d-s.d)<570)near.push(t)
     return
   }
-  if(!s.trafficEnabled||s.racing||onCircuit){
+  if(!s.trafficEnabled&&!s.police||s.racing||onCircuit){
     if(s.traffic.length){
       for(const t of s.traffic)t.active=false
       s.traffic.length=0
     }
+    if(s.police)stepPolice(s,dt)
     s.passing=null
     s.streaming=false
     return
@@ -295,8 +378,9 @@ export function updateTraffic(s,dt){
     barrierContact(t,false,s.rails)
     near.push(t)
     if(!t.passed&&t.sign>0&&gap<0&&gap>-1.9&&s.vel>t.speed&&s.started&&abs(s.l-t.l)>1.881){
-      t.passed=true;s.passes++;s.event('pass',abs(s.l-t.l))
+      t.passed=true;s.passes++;s.event('pass',abs(s.l-t.l));overtake(s)
     }
   }
+  if(s.police)stepPolice(s,dt)
   near.sort((a,b)=>abs(a.d-s.d)-abs(b.d-s.d))
 }

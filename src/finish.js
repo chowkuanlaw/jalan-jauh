@@ -1,6 +1,6 @@
 // From the chequered line to the result page: the finish sign over the last
 // kilometre, the big place as the car rolls out, and then the final order.
-import {LENGTH,laps,clamp,timeStr} from './route.js'
+import {FINISH,laps,clamp,timeStr} from './route.js'
 import {onCircuit} from './venue.js'
 import {coast,raceAfterFinish,raceOver} from './race.js'
 import {icon} from './icons.js'
@@ -15,7 +15,7 @@ const metres=(m,imperial)=>{const v=imperial?m*1.09361:m;return Math.round(v>100
 export function finishText(s,imperial){
   const r=s.race
   if(!s.competing||!s.started||s.finished||!r)return null
-  const left=Math.max(0,LENGTH-s.d),last=onCircuit&&laps>1&&s.sector===laps-1&&s.lastGate>0
+  const left=Math.max(0,FINISH-s.d),last=onCircuit&&laps>1&&s.sector===laps-1&&s.lastGate>0
   const near=left<=1000?'Finish in '+metres(left,imperial):''
   const first=r.order[0].finishTime,wait=r.room&&first!=null?Math.max(0,Math.ceil(r.closes-r.elapsed)):null
   if(!last&&!near&&wait==null)return null

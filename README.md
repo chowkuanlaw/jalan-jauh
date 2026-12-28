@@ -8,6 +8,18 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 
 Choose **Mode → Race** and pick **Easy**, **Medium** or **Hard** before pressing **Play**. Easy gives computer drivers a slower start and earlier braking. Medium holds a steady pace. On Hard the rivals stay around you as a pack: they overtake, let you back through, then come again, right up to the line. A clean drive wins about 3 Hard races in 10 (`WIN_CHANCE` in `src/pack.js`). The choice applies to the road and Sepang, including Grand Prix cars. In multiplayer, the host sets **Computer pace** for the empty places. A direct race link can include the level, for example `/play?mode=race&difficulty=medium`.
 
+## Arcade driving
+
+- **Nitro:** hold Shift, B on a gamepad or N₂O on a phone. Drifts, near misses, overtakes and slipstreaming refill it. Not in time trials.
+- **Stunts:** chain them for a combo. A combo pays ringgit when it settles, and is lost in a crash.
+- **Sprints:** four 4 km races, besides the full 24 km. Link with `/play?mode=race&sprint=1` to `4`.
+- **Police chase:** `/play?mode=chase`. Stay out of sight to escape and keep the bounty.
+- **Kota KL:** a four-lane highway loop at night, with traffic. `/play?track=kota`. Layout made by `tools/circuit/kl.py`.
+- **Garage:** three cars are free, the rest are bought (`src/prices.js`). Engine, tyres, brakes and nitro each have three upgrades. Upgrades are off in multiplayer and time trials.
+- **Daily challenge:** one a day, worth RM 5,000.
+
+Money, cars and upgrades are kept in the browser on that device.
+
 Your car stands on the landing page in live 3D: it drives in, you can drag it round and pinch or scroll to zoom, and it pulls away when you press Play. The car page shows all six the same way, with paint colours and stripes that carry over into the game. Devices without WebGL 2, or with data saving on, get photos instead.
 
 The Seladang X and the Keris Rally have the real interiors of their source models in cockpit view, converted to right-hand drive by `tools/garage/cabin.mjs`, with live screens, mirrors and wipers.

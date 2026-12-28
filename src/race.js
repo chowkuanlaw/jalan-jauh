@@ -7,7 +7,8 @@ import {NetCar} from './net-car.js'
 import {onCircuit} from './venue.js'
 import {circuitPlan,circuitSteer} from './circuit-plan.js'
 import {packPace,makePack,packCar,packSide,packSpeed,stepPack} from './pack.js'
-import {GRID_L,LENGTH,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
+import {rivalBoost,overtake} from './boost.js'
+import {GRID_L,FINISH,ORIGIN,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt,exp}=Math
 export {difficultyNames}
@@ -42,7 +43,7 @@ function weather(s,t){
 
 // Use the same engine, tyres, gearbox, brakes, active aero and suspension
 // as Drive. The speed alias exposes the ordinary traffic collision API.
-class Opponent {
+export class Opponent {
   constructor(s,i,difficulty,slot=i,garage=null){
     const level=driverSkill(difficulty)
     const driver=this.driver=drivers[i]
@@ -59,7 +60,7 @@ class Opponent {
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
     this.l=this.targetLane=this.lane=this.side*GRID_L
-    this.d=this.before=(2-(slot>>1))*17.5
+    this.d=this.before=ORIGIN+(2-(slot>>1))*17.5
     this.time=this.delay=this.travel=this.commit=0
     this.repairs=0
     // At most one pending independent collision per entrant. Cars outside
@@ -122,7 +123,7 @@ function roomRace(s,level){
   for(const [slot,row] of s.roomGrid.entries()){
     if(row.me){
       s.l=(slot%2?1:-1)*GRID_L
-      s.d=(2-(slot>>1))*17.5
+      s.d=ORIGIN+(2-(slot>>1))*17.5
       order.push(player=entry('You',slot+1,s.carId,null,s.d,null))
       continue
     }
@@ -143,7 +144,7 @@ export function raceAfterFinish(s,dt){
 
 // Look ahead far enough to brake for the next turn. Braking distance
 // combines the driver's reserve, current grip and a short reaction time.
-function pace(t,level,reserve=1){
+export function pace(t,level,reserve=1){
   const p=t.driver,u=max(0,t.speed)
   const dampness=t.wetness*(1-.53*t.lamps)
   const grip=(p.grip+2.18*level)*reserve*(1.077-.085*dampness-.025*t.rain)
@@ -200,7 +201,7 @@ function plan(s,t){
 
   // Commit before drawing alongside. The occupied lane check includes
   // approaching cars from behind and the intended side of other passers.
-  if(leader&&t.time>t.commit&&t.d>34&&gap>5.7){
+  if(leader&&t.time>t.commit&&t.d-ORIGIN>34&&gap>5.7){
     const v=leadingSpeed(leader),closure=max(0,u-v)
     if(gap<min(125,40+closure*2.07)&&
         (v<free-.86||closure>1.2||leader.wrecked||leader.delay>.12)){
@@ -216,7 +217,7 @@ function plan(s,t){
   // someone is alongside, hold a predictable line and leave a car width.
   const apex=curve(t.d+9)*144-curve(t.d+69)*78
   const line=clamp(apex,-1,1)*1.39+.29*side
-  const paired=close||t.d<72||t.time<t.commit
+  const paired=close||t.d-ORIGIN<72||t.time<t.commit
   let lane=paired?1.87*side:line
   if(!paired&&abs(t.l)>.83)side=sign(t.l)
   // In front of the player, leave one lane open for the next pass.
@@ -272,7 +273,7 @@ function plan(s,t){
   t.targetLane=lane
 }
 
-function navigate(t,dt){
+export function navigate(t,dt){
   t.delay=max(0,t.delay-dt)
   const u=t.speed
   const input=t.input
@@ -300,7 +301,7 @@ function navigate(t,dt){
   const waiting=t.time<t.reaction||t.delay>0||t.wrecked
   input.turn=onCircuit?circuitSteer(t):clamp((t.lane-t.l)*.466-t.lat*.108,-.963,.963)
   // Launch at the traction limit, then settle into each driver's own pace.
-  const throttle=t.power+(1-t.power)*(1-smooth(42,104,t.d))
+  const throttle=t.power+(1-t.power)*(1-smooth(42,104,t.d-ORIGIN))
   input.throttle=waiting?0:clamp(.19+deficit*.364,0,throttle)
   input.brake=waiting?(u>.1 ? .44:.25):want<.4&&u<1 ? .36:clamp(-deficit*.173,0,.91)
   stepChassis(t,input,dt)
@@ -317,12 +318,13 @@ function runOff(t,dt){
   t.yaw=damp(t.yaw,0,3.6,dt)
   t.roll=damp(t.roll,0,5.2,dt)
   t.steer=damp(t.steer,0,5.2,dt)
-  if(t.d>LENGTH+(onCircuit?420:105))t.active=false
+  if(t.d>FINISH+(onCircuit?420:105))t.active=false
 }
 
 function visible(s){
   const near=s.nearby
   near.length=0
+  if(s.civils)for(const t of s.civils)if(t.active&&abs(gapTo(t.d,s.d))<=462)near.push(t)
   for(const t of s.traffic)if(t.active&&abs(gapTo(t.d,s.d))<=462)near.push(t)
   near.sort((a,b)=>abs(gapTo(a.d,s.d))-abs(gapTo(b.d,s.d)))
 }
@@ -350,7 +352,7 @@ export function stepRace(s,dt){
     t.time=r.elapsed+dt
     if(t.finished)runOff(t,dt)
     else if(t.net)t.step(dt)
-    else navigate(t,dt)
+    else{rivalBoost(s,t,dt);navigate(t,dt)}
   }
   // Opponents remain fully simulated even kilometres outside the camera.
   for(let i=0;i<list.length;i++){
@@ -374,7 +376,7 @@ export function stepRace(s,dt){
 
 function crossing(body,from,start,dt){
   const speed=max(.01,leadingSpeed(body)/(1-body.l*curve(from)))
-  return start+clamp((LENGTH-from)/speed,0,dt)
+  return start+clamp((FINISH-from)/speed,0,dt)
 }
 
 function byPlace(a,b){
@@ -387,7 +389,7 @@ function byPlace(a,b){
 }
 function standings(s){
   const r=s.race,order=r.order
-  for(const row of order)row.d=row.finishTime==null?clamp((row.car||s).d,0,LENGTH):LENGTH
+  for(const row of order)row.d=row.finishTime==null?clamp((row.car||s).d,0,FINISH):FINISH
   order.sort(byPlace)
   for(let i=0;i<order.length;i++)order[i].place=i+1
   const i=r.player.place-1
@@ -425,7 +427,7 @@ export function coast(s,dt){
   if(!r)return
   r.time+=dt
   const left=exp(-r.speed*r.time/r.length)
-  s.d=LENGTH+r.length*(1-left)
+  s.d=FINISH+r.length*(1-left)
   s.vel=r.speed*left
   s.l=damp(s.l,onCircuit?4.2:-1.9,1.5,dt)
   s.yaw=damp(s.yaw,0,5,dt)
@@ -444,7 +446,7 @@ export function scoreRace(s,before,dt){
     const t=row.car||s
     // Another driver's result comes from their own clock.
     if(row.finishTime!=null||t.net)continue
-    if(t.d>=LENGTH&&!t.wrecked){
+    if(t.d>=FINISH&&!t.wrecked){
       row.finishTime=crossing(t,row.player?before:t.before,r.elapsed,dt)
       if(!row.player){
         t.finished=true
@@ -463,10 +465,11 @@ export function scoreRace(s,before,dt){
   for(const t of s.traffic){
     const gain=s.d-t.d
     if(gain< -5.2)t.passed=false
-    if(!t.passed&&gain>1.34&&s.d>3&&s.vel>t.speed&&abs(s.l-t.l)>1.84){
+    if(!t.passed&&gain>1.34&&s.d>ORIGIN+3&&s.vel>t.speed&&abs(s.l-t.l)>1.84){
       t.passed=true
       s.passes++
       s.event('pass',abs(s.l-t.l))
+      overtake(s)
     }
   }
   visible(s)

@@ -6,12 +6,12 @@ import {LINE,STAGE,bank,clamp,curve,halfWidth,heading,kerbAt,lineCurve,racingLin
 const {abs,cos,sin,min,max,hypot,floor,ceil,round,sign,PI}=Math
 export const SECTIONS=70
 const span=STAGE/SECTIONS
-const mod=(v,n)=>((v%n)+n)%n
+export const mod=(v,n)=>((v%n)+n)%n
 // Repeatable numbers, so everyone in a room sees the same place.
-function dice(seed){return ()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+export function dice(seed){return ()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
 
 // ---- lettering, boards and the flag, drawn once on a canvas
-const cells={ // x y w h on a 1024 x 1024 sheet
+export const cells={ // x y w h on a 1024 x 1024 sheet
   finish:[0,896,1024,128],gantry:[0,0,1024,128],pits:[0,128,1024,96],flag:[0,232,384,192],b150:[400,232,96,192],b100:[504,232,96,192],b50:[608,232,96,192],
   a0:[0,440,512,96],a1:[512,440,512,96],a2:[0,540,512,96],a3:[512,540,512,96],a4:[0,640,512,96],a5:[512,640,512,96],tower:[720,232,300,192],post:[0,760,128,128]
 }
@@ -58,7 +58,7 @@ function sheet(){
 }
 
 // ---- a growing mesh of flat faces in circuit coordinates
-class Solid{
+export class Solid{
   constructor(){this.p=[];this.n=[];this.t=[];this.c=[];this.k=[];this.i=[]}
   // Corners run around the face. uv is the place of each corner.
   quad(a,b,c,d,tone,kind=0,uv=[[0,0],[1,0],[1,1],[0,1]],normal){
@@ -102,7 +102,7 @@ class Solid{
     return finish(new T.Mesh(g,material),layer)
   }
 }
-function finish(mesh,layer){
+export function finish(mesh,layer){
   mesh.geometry.computeBoundingSphere()
   mesh.layers.set(layer);mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
   return mesh
@@ -117,7 +117,7 @@ function braking(d){ // how hard cars slow down here, 0 to 1
   for(let i=8;i<=130;i+=8)need=max(need,smooth(.006,.022,abs(lineCurve(d+i)))*smooth(135,30,i))
   return need*(1-smooth(.004,.014,abs(lineCurve(d))))
 }
-function ribbon(material){
+export function ribbon(material){
   const root=new T.Group(),step=3
   // How far the ground may reach behind a barrier before a tight bend folds.
   const tail=(d,side)=>{let k=0;for(let j=-24;j<=24;j+=6)k=max(k,side*curve(d+j));return k>.001?min(3,max(.7,.93/k-wallAt(d,side))):3}
@@ -166,7 +166,7 @@ export class Site{
   busy(x,z,r=9){return this.taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<r*r)}
 }
 const hills=(x,z)=>{const r=hypot(x+123,z+10);return smooth(520,2600,r)*(9*sin(x*.0021+1.3)*cos(z*.0017)+7*sin(x*.0009-z*.0013)+4)-smooth(1500,5600,r)*13}
-function land(material,site){
+export function land(material,site){
   const x0=-1240,x1=1000,z0=-1000,z1=980,step=14
   const nx=round((x1-x0)/step),nz=round((z1-z0)/step),pos=[],index=[]
   const level=(x,z)=>{const s=site.at(x,z);return s.y-.75*(1-smooth(2,16,s.clear))-.12+smooth(20,160,s.clear)*(1.6*sin(x*.021)*sin(z*.017)+1.2)+hills(x,z)}
@@ -424,12 +424,32 @@ function gantry(add){
 }
 
 // ---- trees, grouped so that whole groups can be skipped when out of view
-function trees(materials,site,height,random){
-  const cells=new Map(),root=new T.Group(),card=new T.BufferGeometry()
+// Crossed cards from the atlas, one mesh for each patch of ground.
+export function grove(materials,cells){
+  const root=new T.Group()
   const p=[],n=[],u=[]
   for(const [x,z] of [[1,0],[0,1]]){p.push(-.5*x,0,-.5*z,.5*x,0,.5*z,.5*x,1,.5*z,-.5*x,1,-.5*z);for(let i=0;i<4;i++)n.push(z,0,x);u.push(0,0,1,0,1,1,0,1)}
   const base={position:new T.BufferAttribute(new Float32Array(p),3),normal:new T.BufferAttribute(new Float32Array(n),3),uv:new T.BufferAttribute(new Float32Array(u),2)}
   const index=new T.BufferAttribute(new Uint16Array([0,1,2,0,2,3,4,5,6,4,6,7]),1)
+  let count=0
+  for(const list of cells.values()){
+    const g=new T.InstancedBufferGeometry()
+    for(const k in base)g.setAttribute(k,base[k])
+    g.setIndex(index)
+    const a=new Float32Array(list.length*4),b=new Float32Array(list.length*4),box=new T.Box3(),v=new T.Vector3()
+    list.forEach((t,i)=>{a.set(t.slice(0,4),i*4);b.set(t.slice(4),i*4);box.expandByPoint(v.set(t[0],t[1],t[2]));box.expandByPoint(v.set(t[0],t[1]+t[3],t[2]))})
+    g.setAttribute('root',new T.InstancedBufferAttribute(a,4));g.setAttribute('look',new T.InstancedBufferAttribute(b,4))
+    g.instanceCount=list.length;count+=list.length
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=9
+    const m=new T.Mesh(g,materials.tree)
+    m.layers.set(3);m.matrixAutoUpdate=m.matrixWorldAutoUpdate=false;m.renderOrder=10
+    root.add(m)
+  }
+  root.userData.count=count
+  return root
+}
+function trees(materials,site,height,random){
+  const cells=new Map()
   const plant=(x,z,h,row,s)=>{
     const key=floor(x/260)+','+floor(z/260)
     if(!cells.has(key))cells.set(key,[])
@@ -449,22 +469,7 @@ function trees(materials,site,height,random){
     const row=palm?4:[0,1,3,1,2][floor(random()*5)]
     plant(tx,tz,(palm?8.5+random()*4:row===2?8+random()*3:11+random()*8)*(outside?1.25:1),row,height(tx,tz))
   }
-  let count=0
-  for(const list of cells.values()){
-    const g=new T.InstancedBufferGeometry()
-    for(const k in base)g.setAttribute(k,base[k])
-    g.setIndex(index)
-    const a=new Float32Array(list.length*4),b=new Float32Array(list.length*4),box=new T.Box3(),v=new T.Vector3()
-    list.forEach((t,i)=>{a.set(t.slice(0,4),i*4);b.set(t.slice(4),i*4);box.expandByPoint(v.set(t[0],t[1],t[2]));box.expandByPoint(v.set(t[0],t[1]+t[3],t[2]))})
-    g.setAttribute('root',new T.InstancedBufferAttribute(a,4));g.setAttribute('look',new T.InstancedBufferAttribute(b,4))
-    g.instanceCount=list.length;count+=list.length
-    g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=9
-    const m=new T.Mesh(g,materials.tree)
-    m.layers.set(3);m.matrixAutoUpdate=m.matrixWorldAutoUpdate=false;m.renderOrder=10
-    root.add(m)
-  }
-  root.userData.count=count
-  return root
+  return grove(materials,cells)
 }
 
 export function drawBoards(){return sheet()}

@@ -67,6 +67,7 @@ function fakeGame(){
 }
 function app(){
   saved.clear()
+  saved.set('jalan-jauh-garage-1',JSON.stringify({ringgit:0,owned:Array.from({length:13},(_,i)=>i)}))
   const a=new Strada()
   a.ready=true
   a.game=fakeGame()

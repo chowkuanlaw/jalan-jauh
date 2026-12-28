@@ -4,11 +4,12 @@ import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
 import {garageCars,chassisOf} from './motor.js'
 import {onCircuit,startLaps,TRIAL_LAPS} from './venue.js'
-import {clamp,gapTo,heading,lapsApart,racingLine,setLaps,stageAt,LINE,MAX_LAPS,STAGE,LENGTH} from './route.js'
+import {clamp,gapTo,heading,lapsApart,racingLine,setLaps,stageAt,setSprint,LINE,MAX_LAPS,STAGE,LENGTH,FINISH,ORIGIN} from './route.js'
 import {specOf,tune,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
 import {scoreRace} from './race.js'
+import {resetBoost,stepBoost,stepStunts,bankStunts} from './boost.js'
 
 const {abs,ceil,cos,exp,max,min,sin}=Math
 export const TICK=1/120
@@ -43,6 +44,8 @@ export class Drive {
     this.sampleWater=null
     this.carId=this.garage=0
     this.laps=startLaps
+    this.sprint=0
+    this.build=null
     this.mode='drive'
     this.reset()
   }
@@ -74,7 +77,8 @@ export class Drive {
     if(mode!=='pair')this.pair=null
     // A race or time trial has a set number of laps. Practice just goes on.
     setLaps(mode==='race'?this.laps:mode==='trial'?TRIAL_LAPS:MAX_LAPS)
-    const d=mode==='race'?0:clamp(distance,0,LENGTH)
+    setSprint(mode==='race'?this.sprint:0)
+    const d=mode==='race'?ORIGIN:clamp(distance,0,LENGTH)
     this.hitHistory.clear()
     this.rails=new RailHistory()
     Object.assign(this,{mode,d,l:onCircuit?racingLine(d)*.6:-1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,
@@ -82,6 +86,7 @@ export class Drive {
       sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
+    resetBoost(this)
     resetTraffic(this,d)
     this.select(this.carId)
     this.updateTraffic(0)
@@ -92,6 +97,7 @@ export class Drive {
   get timing(){return this.runTime+this.penalty}
   get racing(){return this.mode==='trial'}
   get competing(){return this.mode==='race'}
+  get chasing(){return this.mode==='chase'}
   recover(){
     if(this.finished)return
     this.hitHistory.clear()
@@ -127,7 +133,7 @@ export class Drive {
     this.event('recover',{penalty})
   }
   toggleCruise(){
-    if(this.racing||this.competing||this.finished||this.wrecked)return false
+    if(this.racing||this.competing||this.chasing||this.finished||this.wrecked)return false
     this.autopilot=!this.autopilot
     this.passing=null
     this.nextPlan=0
@@ -231,6 +237,7 @@ export class Drive {
       this.started=true
       this.event('start')
     }
+    stepBoost(this,control,dt)
     this.time+=dt
     if(this.started)this.runTime+=dt
     this.idle=active?0:this.idle+dt
@@ -264,17 +271,20 @@ export class Drive {
     }
     if(this.weather!=null)climate(this,this.weather,this.d)
     stepCoat(this,dt)
+    stepStunts(this,dt)
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
-    if(!this.wrecked&&this.d>=min(LENGTH,LINE+(this.sector+1)*STAGE)){
+    if(!this.wrecked&&this.d>=min(FINISH,LINE+(this.sector+1)*STAGE)){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
       this.sectorPeaks.push(this.legPeak)
       this.legPeak=0
       this.lastGate=this.timing
       this.sector++
-      if(this.d>=LENGTH){
+      if(this.d>=FINISH){
+        bankStunts(this)
+        this.nitroOn=this.push=this.draft=0
         this.finished=true
         this.autopilot=false
         // A race car rolls on past the line. A slower speed than the last

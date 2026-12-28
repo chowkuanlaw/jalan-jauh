@@ -3,7 +3,7 @@ import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
 import {materialImage} from './surface-images.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {onCircuit} from './venue.js'
+import {onCircuit,onCity} from './venue.js'
 import {LENGTH,mix,smooth,tunnels,ranges,tunnelShade} from './route.js'
 
 export const surfaceFiles=['weather','chip','fields','beads','bark','schist','slate','groves','treeline.webp','luce.webp','tramonto.webp','aretes.webp']
@@ -30,7 +30,7 @@ export class LightRig {
       shadeLastVP:U(M()), shadeLast:U(null), shadeHistory:U(0),
       probe:U(null),mirrorMap:U(null), mirrorVP:U(M()),
       terrainReach:U(new T.Vector2(930,467)),
-      clock:U(0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),rangeHeight:U(1),
+      clock:U(0),night:U(onCity?1:0),dusk:U(0),seaGate:U(0),waterLevel:U(0),rangeShift:U(0),rangeHeight:U(1),
       damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0), tunnelHue:U(V(.98,.90,.76)), odometer:U(0), forest:U(0), sight:U(650),
       eyePos:U(V()),playerPos:U(V()),playerDir:U(V()), brakePower:U(0),lampsOn:U(0),wind:U(0),
       lampOutput:U(lampField()),
@@ -65,6 +65,13 @@ export class LightRig {
       b.set(mix(b.x,.489-a*.079,cover),mix(b.y,.541-a*.131,cover),mix(b.z,.593-a*.151,cover))
       m.set(mix(m.x,.566-a*.107,cover),mix(m.y,.625-a*.159,cover),mix(m.z,.675-a*.171,cover))
     }
+    if(onCity){
+      // After dark the city lights itself. Rain only thickens the glow.
+      u.dusk.value=1
+      u.keyLight.value.set(.13,.12,.14)
+      u.bounce.value.set(.31+.03*cover,.275+.03*cover,.30+.03*cover)
+      u.mist.value.set(.115+.05*cover,.095+.05*cover,.15+.05*cover)
+    }
     u.under.value=tunnelShade(d)
     u.odometer.value=d
     const tunnel=ranges(d,tunnels,281)
@@ -90,7 +97,7 @@ uniform mat4 shadeLastVP;
 uniform float shadeHistory;
 uniform sampler2D fields;
 uniform mat4 shadeVP;
-uniform float shadePixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud;
+uniform float shadePixel,passId,dusk,clock,rangeShift,under,sight,forest,rainCloud,night;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 vec3 safeNorm(vec3 x){return x*inversesqrt(max(1.e-8,dot(x,x)));}
@@ -245,7 +252,20 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   vec3 c=mix(sky,ridge,mountain.a);
   return c;
 }
+vec3 nightSky(vec3 d){
+  float up=max(0.,d.y);
+  vec3 c=mix(vec3(.030,.034,.075),vec3(.20,.125,.17),exp(-up*5.2));
+  c+=vec3(.16,.085,.05)*exp(-up*17.);
+  float u=atan(d.x,-d.z)*itau+.5;
+  float cloud=textureLod(luce,vec2(u,(asin(clamp(d.y,-.04,1.))+.045)*.618889),passId).r;
+  c=mix(c,c*1.25+vec3(.045,.03,.045),cloud*.7);
+  vec2 g=vec2(u*900.,asin(clamp(d.y,0.,1.))*290.),id=floor(g);
+  float star=step(.9965,hash21(id))*smoothstep(.45,.0,length(fract(g)-.5));
+  c+=star*(1.-cloud)*(1.-rainCloud)*smoothstep(.12,.4,up)*.7;
+  return c;
+}
 vec3 atmosphere(vec3 d){
+  if(night>.5)return nightSky(d);
   float u=atan(d.x,-d.z)*itau+.5;
   float angle=d.y*inversesqrt(max(.00001,1.-d.y*d.y));
   vec3 sky=air(d,u);
