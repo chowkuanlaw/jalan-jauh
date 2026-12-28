@@ -2,7 +2,7 @@
 // lets the player back through, then comes again. Whether the pack finally
 // yields the win is drawn once at the start of the race.
 import {LENGTH,clamp,smooth} from './route.js'
-const {max,min,sin,cos,sign,PI}=Math
+const {abs,max,min,sin,cos,sign,PI}=Math
 
 export const WIN_CHANCE=.3
 // The extra a rival needs to stay with any player's car. It is spent only on
@@ -80,7 +80,10 @@ export function packSpeed(s,t,free){
   const p=s.race.pack
   if(!p?.lead||!p.beat.has(t))return free
   const [place,drift]=goal(p,t),error=place-(t.d-p.lead.d)
-  const want=p.vel+drift+clamp(error*(p.stage?.8:.42),-13,22)
+  let want=p.vel+drift+clamp(error*(p.stage?.8:.42),-13,22)
+  // Let the player by without braking in front of the player's nose.
+  const gap=t.d-p.lead.d
+  if(gap>0&&gap<20&&abs(t.l-p.lead.l)<2.4)want=max(want,p.vel+1.5)
   return min(free,max(FLOOR,want))
 }
 

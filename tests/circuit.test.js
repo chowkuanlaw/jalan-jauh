@@ -51,7 +51,7 @@ test('Sepang rivals take bends faster at each level in road and Grand Prix cars'
 })
 
 test('six cars race two clean laps',()=>{
-  const s=new Drive();s.weather=3;s.laps=2;s.difficulty=2;s.reset(0,'race')
+  const s=new Drive();s.weather=3;s.laps=2;s.difficulty=2;s.dice=r.random(2);s.reset(0,'race')
   Object.defineProperty(s,'speed',{get(){return this.vel}})
   Object.assign(s,{driver:{grip:7.2,brake:5.4,phase:2},commit:0,passSide:1,side:1})
   let next=0,off=0

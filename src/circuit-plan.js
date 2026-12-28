@@ -93,11 +93,18 @@ export function circuitPlan(s,t){
   t.offset=smooth(1.2,4,abs(t.l-racingLine(t.d)))
   t.side=sign(lane)||t.side
   t.targetSpeed=max(0,target)
+  // Pack rivals change their minds often. Move across smoothly, and stay
+  // clear of the grass while doing so.
+  if(t.pack){
+    const from=clamp(t.targetLane,edgeL+.6,edgeR-.6)
+    lane=from+clamp(clamp(lane,edgeL+.6,edgeR-.6)-from,-.24,.24)
+  }
   t.targetLane=lane
 }
 
 // Steering for the lane, including how quickly the line itself moves across.
 export function circuitSteer(t){
-  const rate=clamp((t.targetLane-t.l)*.95,-5.2,5.2)
+  const most=t.pack?min(4.2,.8+max(0,t.speed)*.12):5.2
+  const rate=clamp((t.targetLane-t.l)*.95,-most,most)
   return clamp((rate-t.lat)*.17,-.963,.963)
 }

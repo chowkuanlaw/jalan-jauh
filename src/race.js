@@ -289,6 +289,11 @@ function navigate(t,dt){
       t.commit=t.time+.91
     }
   }
+  // A pack rival left standing sideways off the road straightens up and rejoins.
+  if(t.pack&&!t.wrecked){
+    t.stuck=t.time>5&&abs(u)<1.5&&t.targetSpeed>8?(t.stuck||0)+dt:0
+    if(t.stuck>2.5){resetChassis(t);t.stuck=0;t.delay=.25}
+  }
   const lost=abs(t.yaw)>.42||abs(t.sideVel)>3.42
   const want=lost?min(8.9,t.targetSpeed):t.targetSpeed
   const deficit=want-u
