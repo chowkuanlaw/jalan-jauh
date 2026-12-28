@@ -36,3 +36,12 @@ test('six cars race a lap through the traffic and finish',()=>{
   assert.ok(s.finished&&s.runTime>120&&s.runTime<240,s.runTime)
   assert.ok(s.traffic.every(t=>t.d>.8*r.STAGE))
 })
+test('the ground never rises over the road or its walls',async()=>{
+  const {MeshBasicMaterial}=await import('three')
+  const {Site,land}=await import('../src/circuit-world.js')
+  const ground=land(new MeshBasicMaterial(),new Site())
+  for(let d=0;d<r.STAGE;d+=4)for(const k of [-1,-.5,0,.5,1]){
+    const p=r.roadPoint(d,k*r.wallAt(d,Math.sign(k)||1))
+    assert.ok(ground.height(p.x,p.z)<p.y-.15,'buried at '+d)
+  }
+})

@@ -1,6 +1,7 @@
 // The circuit's scenery, built from the survey when the page opens.
 import * as T from 'three'
 import {kinds} from './circuit-surface.js'
+import {onCity} from './venue.js'
 import {LINE,STAGE,bank,clamp,curve,halfWidth,heading,kerbAt,lineCurve,racingLine,roadPoint,smooth,wallAt} from './route.js'
 
 const {abs,cos,sin,min,max,hypot,floor,ceil,round,sign,PI}=Math
@@ -153,23 +154,24 @@ export class Site{
   }
   // Nearest distance to the centre line, less the barrier, and the height.
   at(x,z){
-    let best=1e9,clear=1e9,sum=0,w=0
+    let best=1e9,clear=1e9,sum=0,w=0,road=0
     for(const s of this.samples){
       const q=(x-s[0])**2+(z-s[2])**2,g=1/((q+120)*(q+120))
-      if(q<best)best=q
+      if(q<best){best=q;road=s[1]}
       const c=Math.sqrt(q)-s[3];if(c<clear)clear=c
       sum+=s[1]*g;w+=g
     }
-    return {near:Math.sqrt(best),clear,y:sum/w}
+    return {near:Math.sqrt(best),clear,y:sum/w,road}
   }
   reserve(d0,d1,l0,l1){for(let d=d0;d<=d1;d+=8)for(let l=min(l0,l1);l<=max(l0,l1)+1;l+=6){const p=roadPoint(d,l);this.taken.push([p.x,p.z])}}
   busy(x,z,r=9){return this.taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<r*r)}
 }
-const hills=(x,z)=>{const r=hypot(x+123,z+10);return smooth(520,2600,r)*(9*sin(x*.0021+1.3)*cos(z*.0017)+7*sin(x*.0009-z*.0013)+4)-smooth(1500,5600,r)*13}
+// The city is flat: its loop reaches out to where Sepang's hills begin.
+const hills=(x,z)=>{if(onCity)return 0;const r=hypot(x+123,z+10);return smooth(520,2600,r)*(9*sin(x*.0021+1.3)*cos(z*.0017)+7*sin(x*.0009-z*.0013)+4)-smooth(1500,5600,r)*13}
 export function land(material,site){
   const x0=-1240,x1=1000,z0=-1000,z1=980,step=14
   const nx=round((x1-x0)/step),nz=round((z1-z0)/step),pos=[],index=[]
-  const level=(x,z)=>{const s=site.at(x,z);return s.y-.75*(1-smooth(2,16,s.clear))-.12+smooth(20,160,s.clear)*(1.6*sin(x*.021)*sin(z*.017)+1.2)+hills(x,z)}
+  const level=(x,z)=>{const s=site.at(x,z);if(onCity&&s.clear<24)return min(s.y,s.road)-.9;return s.y-.75*(1-smooth(2,16,s.clear))-.12+smooth(20,160,s.clear)*(1.6*sin(x*.021)*sin(z*.017)+1.2)+hills(x,z)}
   const H=[]
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=x0+i*step,z=z0+j*step,y=level(x,z);H.push(y);pos.push(x,y,z)}
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i;index.push(a,a+nx+1,a+1,a+1,a+nx+1,a+nx+2)}

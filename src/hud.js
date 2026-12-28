@@ -137,6 +137,7 @@ export class HUD{
       this.nextMap=0
     }
     this.root.classList.toggle('rolling',s.started)
+    this.root.classList.toggle('chased',!!s.police)
     this.expire(now)
     if(now>=this.nextMap){
       // The Corsa and Falco show the route on their passenger-side

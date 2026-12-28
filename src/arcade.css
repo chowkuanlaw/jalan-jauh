@@ -19,6 +19,7 @@
 .inEvent #cash{top:calc(var(--bottom) + 5.6em)}
 #stunt strong:empty{display:none}
 #cash.up{color:#9dffb8}
+#hud.chased #timer{display:none}
 #chase{position:absolute;left:50%;top:var(--bottom);transform:translateX(-50%);display:grid;justify-items:center;gap:.3em;padding:.42em .95em .5em;border-radius:.5em;background:#0a1016a6;min-width:13em}
 #chase[hidden]{display:none}
 #stars{font-size:1.16em;letter-spacing:.14em;line-height:1;color:#ffffff3d}
@@ -43,8 +44,15 @@
   #hud #tow{bottom:34%}
 }
 @media (pointer:coarse) and (max-width:645px){
-  #hud #chase{top:calc(var(--bottom) + 58px);min-width:11em}
+  #hud #chase{top:calc(var(--bottom) + 3.24rem + 44px);min-width:11em}
   #hud #stunt{top:27%}
+  #hud.chased #stunt{top:calc(var(--bottom) + 3.24rem + 188px)}
+  #hud.chased #cash{top:calc(var(--bottom) + 3.24rem + 48px)}
+  #hud:is([data-size]).chased #signal:not([hidden]){top:calc(var(--bottom) + 3.24rem + 132px);min-width:0}
+}
+@media (pointer:coarse) and (max-height:430px) and (orientation:landscape){
+  #hud:is([data-size]).chased #signal:not([hidden]){top:calc(var(--bottom) + 52px);left:var(--safeL);right:auto;transform:none;translate:none}
+  #hud.chased #cash{top:calc(var(--bottom) + 48px)}
 }
 @media (prefers-reduced-motion:reduce){#stunt.pop{animation:none}#polisGlow,#rush{display:none}}
 .priceTag{color:#ffd76e;font-weight:600}
