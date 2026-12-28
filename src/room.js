@@ -8,7 +8,7 @@ import {garageCars,colours} from './motor.js'
 import {countText,showCount} from './countdown.js'
 import {raceGrid,grandPrixRivals,difficultyNames,raceAfterFinish,raceOver,retire} from './race.js'
 import {weatherNames} from './climate.js'
-import {onCircuit,lapChoices,trackNames,trackQuery} from './venue.js'
+import {onCircuit,lapChoices,trackId,trackNames,trackQuery} from './venue.js'
 import {LENGTH,clamp,gapTo,roadPoint} from './route.js'
 import {icon} from './icons.js'
 import {Vector3} from 'three'
@@ -42,7 +42,7 @@ export class Room{
     this.open=new Map()
     this.code='';this.host=false;this.phase='idle';this.notice='';this.ready=false
     this.offset=0;this.best=Infinity
-    this.setup={weather:0,sky:1,difficulty:0,ai:true,listed:true,track:onCircuit?1:0,laps:0}
+    this.setup={weather:0,sky:1,difficulty:0,ai:true,listed:true,track:trackId,laps:0}
     try{this.name=cleanName(localStorage.getItem('jalan-jauh-name'))}catch{}
     this.name||=''
   }
@@ -88,7 +88,7 @@ export class Room{
     this.say({ev:'bye',h:0})
     location.replace(location.pathname+trackQuery(circuit,code?'room='+code:'lobby=1')+(isLocal()?'#local':''))
   }
-  free(){return this.rooms().find(r=>!r.on&&r.count<SEATS&&r.track===(onCircuit?1:0))}
+  free(){return this.rooms().find(r=>!r.on&&r.count<SEATS&&r.track===trackId)}
   rooms(){
     const now=Date.now()
     return [...this.open.values()].filter(r=>now-r.seen<9000).sort((a,b)=>a.on-b.on||b.count-a.count)
@@ -131,7 +131,7 @@ export class Room{
     if(host&&!this.lobby)await this.shareLobby()
     if(!host){this.lobby?.close();this.lobby=null}
     this.list()
-    try{history.replaceState(null,'',location.pathname+trackQuery(onCircuit,'room='+code)+(isLocal()?'#local':''))}catch{}
+    try{history.replaceState(null,'',location.pathname+trackQuery(trackId,'room='+code)+(isLocal()?'#local':''))}catch{}
     this.app.applyPrefs()
     this.refresh(true)
   }
@@ -243,9 +243,10 @@ export class Room{
   }
   adopt(set){
     // The host is at the other track: open this room there.
-    if((set.track===1)!==onCircuit&&this.phase==='lobby'){if(this.code)this.elsewhere(this.code,set.track===1);return}
+    const there=trackNames[set.track]?set.track:0
+    if(there!==trackId&&this.phase==='lobby'){if(this.code)this.elsewhere(this.code,there);return}
     const was=JSON.stringify(this.setup),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0
-    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,difficultyNames.length),ai:!!set.ai,listed:!!set.listed,track:onCircuit?1:0,laps:int(set.laps,lapChoices.length)}
+    this.setup={weather:int(set.weather,weatherNames.length),sky:int(set.sky,3),difficulty:int(set.difficulty,difficultyNames.length),ai:!!set.ai,listed:!!set.listed,track:trackId,laps:int(set.laps,lapChoices.length)}
     if(JSON.stringify(this.setup)!==was)this.app.applyPrefs()
   }
   // ---- the race
@@ -389,7 +390,7 @@ export class Room{
     for(const id in typed)if(typed[id]!=null&&$(id))$(id).value=typed[id]
     if(focus)$(focus)?.focus()
   }
-  get invitation(){return location.origin+location.pathname+trackQuery(onCircuit,'room='+this.code)+(isLocal()?'#local':'')}
+  get invitation(){return location.origin+location.pathname+trackQuery(trackId,'room='+this.code)+(isLocal()?'#local':'')}
   markup(){
     const say=this.notice?'<p class="driveMessage" role="status">'+safe(this.notice)+'</p>':''
     if(!this.online)return '<div class="stack">'+note('Multiplayer needs the online version of Jalan Jauh.')+'</div>'
@@ -398,7 +399,7 @@ export class Room{
       const list=this.rooms()
       return '<div class="stack lobbyBody">'+say+
         '<label for="pilotName" class="driveTag">Your name</label><input class="roomField" id="pilotName" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Driver" value="'+safe(this.name)+'">'+
-        row('track','Track','pin',icon('left',14)+trackNames[onCircuit?1:0]+icon('arrow',14))+
+        row('track','Track','pin',icon('left',14)+trackNames[trackId]+icon('arrow',14))+
         row('quick','Quick match','chequers','Join or start a race',true)+row('create','Create a room','duo')+
         '<label for="driveCode" class="driveTag roomGap">Room code</label><input class="roomField" id="driveCode" maxlength="40" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">'+
         row('join','Join with code','duoKey')+
@@ -481,10 +482,10 @@ export class Room{
       if(!code){this.notice=messages.code;this.refresh(true);$('driveCode')?.focus();return}
       return this.enter(code,false)
     }
-    if(name==='track'&&!this.active){this.elsewhere('',!onCircuit);return}
+    if(name==='track'&&!this.active){this.elsewhere('',(trackId+step+trackNames.length)%trackNames.length);return}
     if(name.startsWith('open-')){
-      const code=roomCode(name.slice(5)),there=this.open.get(code)?.track===1
-      if(there!==onCircuit){this.elsewhere(code,there);return}
+      const code=roomCode(name.slice(5)),there=this.open.get(code)?.track??0
+      if(there!==trackId){this.elsewhere(code,there);return}
       return this.enter(code,false)
     }
     if(name==='back'){this.back();return}

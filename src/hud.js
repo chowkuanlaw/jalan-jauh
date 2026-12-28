@@ -4,7 +4,7 @@ import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
 import {onCircuit} from './venue.js'
-import {LINE,laps,clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
+import {LINE,laps,clamp,sections,stageAt,STAGE,FINISH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
 export {dial}
@@ -123,17 +123,17 @@ export class HUD{
     // An open cockpit leaves room for the dial, and has no map of its own.
     if(!!s.formula!==this.open){this.open=!!s.formula;this.dialVisible=this.open||!this.seated;this.root.querySelector('.instruments').hidden=!this.dialVisible}
     const section=stageAt(s.d)
-    const dest=Math.min(LENGTH,LINE+(section+1)*STAGE)
+    const dest=Math.min(FINISH,LINE+(section+1)*STAGE)
     const v=s.kmh*(this.imperial?.621371:1)
     const racing=s.competing&&s.race
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
-      text($('place'),onCircuit&&s.mode!=='drive'?sections[section].name+' / '+laps:sections[section].name)
+      text($('place'),onCircuit&&(s.racing||s.competing)?sections[section].name+' / '+laps:sections[section].name)
       text($('next'),sections[section+1]?.name||finishName)
       $('timer').hidden=!(s.racing||racing||onCircuit)
       $('standing').hidden=!racing
       text($('discipline'),racing?onCircuit?'Race':'Road race':s.racing?'Time trial':'This lap')
-      this.root.classList.toggle('inEvent',!!(racing||s.racing))
+      this.root.classList.toggle('inEvent',!!(racing||s.racing||onCircuit))
       this.nextMap=0
     }
     this.root.classList.toggle('rolling',s.started)

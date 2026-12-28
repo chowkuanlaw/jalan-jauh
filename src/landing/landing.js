@@ -1,4 +1,5 @@
 import {difficultyNames,savedDifficulty} from '../difficulty.js'
+import {priceOf,purse,starters} from '../prices.js'
 
 // One fixed screen. Every option opens its own full page through the address
 // hash, so the browser's Back button works as well as the one on the page.
@@ -10,8 +11,10 @@ const names={
   stage:Object.fromEntries(all('[data-stage]').map(b=>[b.dataset.stage,b.firstElementChild.textContent])),
   mode:Object.fromEntries(all('[data-mode]').map(b=>[b.dataset.mode,b.querySelector('b').textContent]))
 }
-const store='jalan-jauh-setup',SEPANG='6'
-const pick={car:'3',stage:'0',mode:'drive'}
+const store='jalan-jauh-setup',SEPANG='6',KOTA='7'
+const loop=stage=>stage===SEPANG||stage===KOTA
+const trackOf={[SEPANG]:'sepang',[KOTA]:'kota'}
+const pick={car:'5',stage:'0',mode:'drive'}
 try{
   const saved=JSON.parse(localStorage.getItem(store))
   for(const key in pick)if(names[key][saved?.[key]])pick[key]=saved[key]
@@ -39,6 +42,21 @@ function repaint(change){
   room?.repaint(now)
   render()
 }
+// The wallet belongs to the game. Cars from before they had prices stay owned.
+const wallet=()=>{
+  let d=null
+  try{d=JSON.parse(localStorage.getItem(purse))}catch{}
+  const used=orders().car
+  return d&&Array.isArray(d.owned)?d:{ringgit:0,owned:[...starters,...(Number.isInteger(used)?[used]:[])]}
+}
+const owns=car=>starters.includes(Number(car))||wallet().owned.includes(Number(car))
+const ringgit=n=>'RM '+Math.round(n).toLocaleString('en-US')
+const drivable=()=>{
+  if(owns(pick.car))return pick.car
+  const last=orders().car
+  return String(owns(last)&&plates[last]?last:starters.at(-1))
+}
+let sprint=[0,1,2,3,4].includes(orders().sprint)?orders().sprint:0
 let room=null,still=false
 async function swap(img,src){
   const next=new Image()
@@ -50,20 +68,27 @@ async function swap(img,src){
 }
 function render(){
   const {car,stage,mode}=pick
-  $('now-car').textContent=names.car[car]
+  $('now-car').textContent=names.car[drivable()]
   $('now-stage').textContent=names.stage[stage]
-  $('now-mode').textContent=names.mode[mode]+(mode==='race'?' · '+difficulty:'')
+  $('now-mode').textContent=names.mode[mode]+(mode==='race'?' · '+(sprint&&!loop(stage)?'4 km · ':'')+difficulty:'')
   press('[data-difficulty]','difficulty',difficulty)
-  const q=new URLSearchParams({car})
-  if(stage===SEPANG)q.set('track','sepang')
+  const q=new URLSearchParams({car:drivable()})
+  if(loop(stage))q.set('track',trackOf[stage])
   if(mode!=='drive')q.set('mode',mode)
-  else if(stage!=='0'&&stage!==SEPANG)q.set('stage',stage)
-  if(mode==='race')q.set('difficulty',difficulty.toLowerCase())
+  if((mode==='drive'||mode==='chase')&&stage!=='0'&&!loop(stage))q.set('stage',stage)
+  if(mode==='race'){q.set('difficulty',difficulty.toLowerCase());if(!loop(stage))q.set('sprint',sprint)}
   $('play').href='/play?'+q
-  const circuit=stage===SEPANG,track=circuit?'&track=sepang':''
+  const circuit=loop(stage),track=circuit?'&track='+trackOf[stage]:''
+  const cost=priceOf(Number(car)),have=wallet().ringgit,mine=owns(car),buy=$('buy')
+  $('use').hidden=mine?false:true
+  buy.hidden=mine;buy.disabled=have<cost
+  buy.textContent=have<cost?ringgit(cost)+' · you have '+ringgit(have):'Buy for '+ringgit(cost)
+  for(const b of all('.numberplate'))b.classList.toggle('locked',!owns(b.dataset.car))
+  $('lengths').hidden=circuit
+  press('[data-sprint]','sprint',String(sprint))
   $('quick').href='/play?room=quick&car='+car+track
   $('create').href='/play?room=new&car='+car+track
-  press('[data-place]','place',circuit?SEPANG:'0')
+  press('[data-place]','place',circuit?stage:'0')
   press('.numberplate','car',car)
   if(!$('cars').hidden)document.querySelector('.numberplate[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})
   press('[data-stage]','stage',stage);press('[data-mode]','mode',mode)
@@ -75,8 +100,8 @@ function render(){
   $('ride-type').textContent=plates[car].type
   $('ride-paint').textContent=paintNames[tint]
   $('part-box').setAttribute('x',stage*200)
-  $('hill-map').toggleAttribute('hidden',circuit);$('lap-map').toggleAttribute('hidden',!circuit)
-  $('stage-text').textContent=all('[data-stage]')[stage].dataset.text
+  $('hill-map').toggleAttribute('hidden',circuit);$('lap-map').toggleAttribute('hidden',stage!==SEPANG)
+  $('stage-text').textContent=all('[data-stage]').find(b=>b.dataset.stage===stage).dataset.text
   if(shownCar!==car){
     shownCar=car
     if(still){
@@ -112,7 +137,8 @@ for(const b of all('[data-livery]'))b.addEventListener('click',()=>{const {desig
 for(const b of all('[data-stage]'))b.addEventListener('click',()=>{
   pick.stage=b.dataset.stage
   // Races and time trials always cover the full road, or laps of the circuit.
-  if(pick.stage!=='0'&&pick.stage!==SEPANG)pick.mode='drive'
+  if(pick.stage!=='0'&&!loop(pick.stage)&&pick.mode!=='chase')pick.mode='drive'
+  if(pick.stage===SEPANG&&pick.mode==='chase')pick.mode='drive'
   render()
 })
 for(const b of all('[data-mode]'))b.addEventListener('click',()=>{
@@ -124,9 +150,21 @@ for(const b of all('[data-difficulty]'))b.addEventListener('click',()=>{
   try{localStorage.setItem(settings,JSON.stringify({...orders(),difficulty}))}catch{}
   chooseMode('race')
 })
+for(const b of all('[data-sprint]'))b.addEventListener('click',()=>{
+  sprint=Number(b.dataset.sprint)
+  try{localStorage.setItem(settings,JSON.stringify({...orders(),sprint}))}catch{}
+  render()
+})
+$('buy').addEventListener('click',()=>{
+  const d=wallet(),car=Number(pick.car),cost=priceOf(car)
+  if(owns(car)||d.ringgit<cost)return
+  try{localStorage.setItem(purse,JSON.stringify({...d,ringgit:d.ringgit-cost,owned:[...d.owned,car]}))}catch{}
+  render()
+})
 function chooseMode(mode){
   pick.mode=mode
-  if(mode!=='drive'&&pick.stage!==SEPANG)pick.stage='0'
+  if(mode==='chase'){if(pick.stage===SEPANG)pick.stage=KOTA}
+  else if(mode!=='drive'&&!loop(pick.stage))pick.stage='0'
   render()
   location.hash='#home'
 }

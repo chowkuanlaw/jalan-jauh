@@ -9,7 +9,8 @@ const commands={
 const directions={
   ArrowLeft:'left',ArrowRight:'right',ArrowUp:'throttle',ArrowDown:'brake',
   KeyW:'throttle',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'hand',
-  KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back'
+  KeyQ:'lookLeft',KeyE:'lookRight',KeyB:'back',
+  ShiftLeft:'nitro',ShiftRight:'nitro'
 }
 const menuKeys=new Set(['KeyG','Enter','Equal','Minus','NumpadAdd','NumpadSubtract'])
 const padButtons=['Space','Escape','KeyR','KeyC',null,null,null,null,'KeyP','Escape','KeyV',null,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
@@ -24,7 +25,7 @@ export class Input {
     this.feedback=new Feedback()
     this.readPads=true
     this.controller=false
-    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0}
+    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,nitro:0}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
@@ -62,11 +63,11 @@ export class Input {
     this.feedback.stop()
     this.keys.clear()
     this.deck.clear()
-    this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=0
+    this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=this.values.nitro=0
   }
   read(){
     const {app,values:v}=this
-    v.turn=v.throttle=v.brake=v.hand=v.look=v.back=0
+    v.turn=v.throttle=v.brake=v.hand=v.look=v.back=v.nitro=0
     const apply=type=>{
       if(type==='left')v.turn--
       else if(type==='right')v.turn++
@@ -103,9 +104,10 @@ export class Input {
         v.turn=deadZone(p.axes[0]||0)
         v.brake=deadZone(val(6));v.throttle=deadZone(val(7))
         v.hand=val(0)
+        v.nitro=val(1)>.5?1:0
         v.look=deadZone(p.axes[2]||0)
         v.back=(!app.prefs.gearbox&&val(5)>.49)||(p.axes[3]||0)>.69?1:0
-        if(v.throttle||v.brake||v.hand||v.look||v.back||Math.abs(v.turn)>.12)this.controller=true
+        if(v.throttle||v.brake||v.hand||v.nitro||v.look||v.back||Math.abs(v.turn)>.12)this.controller=true
         if((v.throttle||v.brake)&&!app.audio.ac)app.audio.start()
       }
       break

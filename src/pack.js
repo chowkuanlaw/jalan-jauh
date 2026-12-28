@@ -1,7 +1,7 @@
 // Hard: the rivals race as a pack around the player. Each one drifts past,
 // lets the player back through, then comes again. Whether the pack finally
 // yields the win is drawn once at the start of the race.
-import {LENGTH,clamp,smooth} from './route.js'
+import {FINISH,clamp,smooth} from './route.js'
 const {abs,max,min,sin,cos,sign,PI}=Math
 
 export const WIN_CHANCE=.3
@@ -11,7 +11,7 @@ export const packCar=car=>({...car,power:car.power*2.2,speed:car.speed*1.25,grip
 // Cornering and braking reserve: more once a car has lost touch with the pack.
 export function packPace(s,t){
   const lead=t.pack&&s.race.pack?.lead
-  return lead?1.3+.36*smooth(14,55,lead.d-t.d):1
+  return lead?1.3+.36*smooth(14,55,lead.d-t.d)+(s.civils?.14*smooth(30,90,lead.d-t.d):0):1
 }
 // Slowest pace while the player is stopped, so that a race always ends.
 const FLOOR=14
@@ -57,9 +57,9 @@ export function stepPack(s,dt){
     for(const t of p.beat.keys())if(t.d>lead.d-3&&t.d<lead.d+24)beside=true
     if(!beside){p.side=-sign(lead.l);p.sideTime=p.time+6}
   }
-  const left=(LENGTH-lead.d)/max(20,p.vel)
-  if(p.stage<1&&left<FINALE)p.stage=1
-  if(p.stage<2&&left<SETTLE)p.stage=2
+  const left=(FINISH-lead.d)/max(20,p.vel)
+  if(p.stage<1&&left<FINALE+(s.civils?6:0))p.stage=1
+  if(p.stage<2&&left<SETTLE+(s.civils?6:0))p.stage=2
   // The cars best placed to attack take the leading parts.
   if(p.stage)p.order=[...p.beat.keys()].filter(t=>!t.wrecked&&!t.finished).sort((a,b)=>b.d-a.d)
 }
@@ -84,6 +84,8 @@ export function packSpeed(s,t,free){
   // Let the player by without braking in front of the player's nose.
   const gap=t.d-p.lead.d
   if(gap>0&&gap<20&&abs(t.l-p.lead.l)<2.4)want=max(want,p.vel+1.5)
+  // Flames when a rival has to work to come back.
+  t.packHurry=want>t.vel+4&&t.vel>24&&gap<4
   return min(free,max(FLOOR,want))
 }
 

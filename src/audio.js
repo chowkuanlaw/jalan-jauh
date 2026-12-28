@@ -1,6 +1,7 @@
 import {asset} from './asset.js'
 import {engineBank,motorWorklet,MotorSynth} from './engine.js'
 import {AcousticCues} from './sonic-cues.js'
+import {ArcadeAudio} from './arcade-audio.js'
 import {readSurface,SonicState} from './sonic-state.js'
 import {impactRate} from './incident.js'
 
@@ -220,6 +221,7 @@ export class AudioDirector{
     glass.connect(this.world)
     this.room=new Reflections(ac,this.world,this.fx)
     this.cues=new AcousticCues(ac,glass,this.menu)
+    this.arcade=new ArcadeAudio(ac,this.fx,this.menu)
   }
   async installMotor(){
     const ac=this.ac
@@ -361,6 +363,7 @@ export class AudioDirector{
     // A gamepad can move the car before the browser accepts a trusted
     // keyboard/touch gesture. Do not accumulate a backlog of old impacts.
     if(this.ac.state!=='running'&&!this.ac.startRendering&&!globalThis.navigator?.userActivation?.isActive)return
+    if(['stunt','bank','comboLost','nitro','police','chaseEnd'].includes(action)){this.arcade.event(action,data);return}
     if(action==='recover')this.clearDuck()
     if(action==='impact'&&data?.critical){
       const t=this.ac.currentTime,g=this.duck.gain
@@ -397,6 +400,7 @@ export class AudioDirector{
     const packet=state.sample(s,camera)
     if(!this.motorActive||this.ac.state!=='running')return
     this.perspective(camera)
+    this.arcade.update(s)
     this.cues.tailSpeed(this.cutaway?impactRate(s):1)
     this.motor?.port.postMessage(packet)
     this.simple?.set(packet)

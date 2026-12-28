@@ -1,4 +1,4 @@
-import {onCircuit,TRIAL_LAPS} from './venue.js'
+import {onCircuit,onCity,TRIAL_LAPS} from './venue.js'
 import {LENGTH,LINE,STAGE,clamp,mix} from './route.js'
 import {binary} from './asset.js'
 
@@ -6,7 +6,7 @@ import {binary} from './asset.js'
 // 150 KiB before base64 encoding. Long runs compact in place, keeping a hard
 // cap even when someone leaves their car parked with the timer running.
 const MAGIC=0x31524153,HEADER=16,SIZE=16,CAP=32768,STEP=1/12
-const storageKey=onCircuit?'jalan-jauh-ghost-sepang':'jalan-jauh-ghost-1'
+const storageKey=onCity?'jalan-jauh-ghost-kota':onCircuit?'jalan-jauh-ghost-sepang':'jalan-jauh-ghost-1'
 const trialLength=onCircuit?LINE+TRIAL_LAPS*STAGE:LENGTH
 function hash(view){
   const u=new Uint8Array(view.buffer,view.byteOffset,view.byteLength)

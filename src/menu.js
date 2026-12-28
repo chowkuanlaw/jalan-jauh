@@ -9,13 +9,15 @@ import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture,Turntable} from './orbit.js'
 import {lookouts} from './lookouts.js'
-import {onCircuit,circuitName,lapChoices,trackNames,trackQuery,TRIAL_LAPS} from './venue.js'
+import {onCircuit,onCity,circuitName,lapChoices,trackId,trackNames,trackQuery,TRIAL_LAPS} from './venue.js'
 import {drawCircuit} from './navigation.js'
 import {circuitPlan,LINE,laps,sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
 import {garageCars,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
 import {tracks} from './audio.js'
+import {MAX_LEVEL,money,partPrice,parts,priceOf} from './economy.js'
+import {sprints} from './route.js'
 const $=id=>document.getElementById(id)
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
 const adjust=(id,label,right,pic)=>row(id,label,pic,icon('left',14)+right+icon('arrow',14))
@@ -27,7 +29,7 @@ const labels={
   quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
   camera:['Chase','Wide','Hood','Bumper','Cockpit'],
-  track:tracks,laps:lapChoices,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
+  track:tracks,laps:lapChoices,sprint:sprints.map(r=>r.name),assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']
 }
 function drawRoute(s,imperial,bookmark){
   const c=$('routeMap').getContext('2d')
@@ -184,6 +186,7 @@ export class Menu {
       const [p,i]=this.history.pop()
       this.show(p,i)
     }else if(this.page==='finish')this.app.restart()
+    else if(this.page==='chaseEnd')this.app.restart(this.app.state.d,'drive')
     else this.close()
   }
   close(){
@@ -203,12 +206,12 @@ export class Menu {
     const facts=out?[]:[['Your time',timeStr(s.timing)],r.place>1?['Behind the winner','+'+r.leaderGapTime.toFixed(3)]:['Cars beaten',String(r.total-1)],
       onCircuit?['Best lap',timeStr(Math.min(...s.sectorTimes))]:['Top speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]]
     const people=r.order.filter(o=>o.player||o.car.net&&!o.car.owner.startsWith('ai')).length
-    return '<p class="resultWhere">'+(onCircuit?circuitName+', '+laps+' laps':finishName+', '+(24*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km'))+', '+
+    return '<p class="resultWhere">'+(onCircuit?circuitName+', '+laps+' laps':(s.sprint?sprints[s.sprint].name:finishName)+', '+((s.sprint?4:24)*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km'))+', '+
         (r.room?people+(people>1?' players':' player')+(r.total>people?' and '+(r.total-people)+' computer cars':''):r.total+' cars')+'</p>'+
       '<div class="resultTop"><strong class="resultPlace'+(out?' out':'')+'">'+(out?'Out':r.place+'<i>'+ordinals[r.place-1]+'</i>')+'</strong><div><h1>'+(out?'Did not finish':words[r.place-1])+'</h1>'+
         '<dl>'+facts.map(f=>'<div><dt>'+f[0]+'</dt><dd>'+f[1]+'</dd></div>').join('')+'</dl></div></div>'+
       finalTable(s,p,r.room)+
-      '<p class="resultNote" role="status">'+(room&&this.app.room.notice?this.app.room.notice:!raceOver(s)?'Positions fill in as each car crosses the line.':r.order.some(o=>o.out)?'The race is over.':'Everyone has finished.')+'</p>'
+      '<p class="resultNote" role="status">'+(room&&this.app.room.notice?this.app.room.notice:!raceOver(s)?'Positions fill in as each car crosses the line.':r.order.some(o=>o.out)?'The race is over.':'Everyone has finished.')+(this.app.prize?' Prize money <b class="priceTag">'+money(this.app.prize)+'</b>.':'')+'</p>'
   }
   refreshResult(){
     if(this.page!=='finish'||!this.app.state.competing)return
@@ -231,14 +234,15 @@ export class Menu {
   build(){
     if(this.page==='finish'&&this.app.state.competing){this.buildResult();return}
     const {state:s,prefs:p}=this.app
-    const event=s.racing||s.competing
-    const labelsMap={home:'Main menu',lobby:'Multiplayer',duoFinish:'Tanjung Senja',venue:'Change track',exitPair:'End drive?',pause:'Pause',race:onCircuit?'Race':'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:onCircuit?circuitName:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:onCircuit?'Lap times':'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const event=s.racing||s.competing||s.chasing
+    const w=this.app.wallet
+    const labelsMap={chaseBrief:'Police chase',chaseEnd:s.police?.result==='escaped'?'Escaped':'Busted',endChase:'Give up',dealer:'Dealer',upgrades:'Upgrades',home:'Main menu',lobby:'Multiplayer',duoFinish:'Tanjung Senja',venue:'Change track',exitPair:'End drive?',pause:'Pause',race:onCircuit?'Race':'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:onCircuit?circuitName:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:onCircuit?'Lap times':'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=garageCars[s.garage]
     const mark=this.app.journey.option(s)
     const bookmark=mark?row('bookmark','Saved drive','pin',km(mark/1000)):''
     const times=s.sectorTimes.length?row('splits',onCircuit?'Lap times':'Sector times','flag'):''
-    const length=km(onCircuit?5.543*(this.page==='trial'?TRIAL_LAPS:s.finished||s.competing?laps:lapChoices[p.laps]):24)
+    const length=km(onCircuit?STAGE/1000*(this.page==='trial'?TRIAL_LAPS:s.finished||s.competing?laps:lapChoices[p.laps]):24)
     const event3=onCircuit&&(s.finished||s.competing)?laps:lapChoices[p.laps]
     const where=onCircuit?circuitName+' &nbsp; / &nbsp; '+event3+' laps':'Laluan Senja &nbsp; / &nbsp; '+km(24)
     const normalHints=hints(['resume','Drive','W'],['select','Select','Enter'],['back','Back','Esc'])
@@ -246,8 +250,8 @@ export class Menu {
     let body='',footer=normalHints
     if(this.page==='pause'){
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
-        (s.racing?'':row('race',onCircuit?'Race':'Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
-      body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
+        (s.chasing?row('endChase','Give up','road'):(s.racing?'':row('race',onCircuit?'Race':'Road race','chequers')+row('chaseBrief','Police chase','car'))+row('trial',s.racing?'Leave time trial':'Time trial','timer'))
+      body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car','<span class="priceTag">'+money(w.ringgit)+'</span>')+row('upgrades','Upgrades','tune'))+
         (event?'':row('lobby','Multiplayer','duo'))+bookmark+row('route',onCircuit?'Track map':'Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+row('home','Main menu','home')+'</nav>'
       if(s.pair){
@@ -278,13 +282,14 @@ export class Menu {
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Voice chat microphone',['T']],['Fullscreen',['F']],['Pause',['Esc']]]
-      body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
+      const keys=[['Accelerate',['W','↑']],['Nitro',['Shift']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Sound / Next song',['M','N']],['Voice chat microphone',['T']],['Fullscreen',['F']],['Pause',['Esc']]]
+      body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, B for nitro, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0
         body='<div class="stack touchGuide">'+
           [['steer','Steer',sliding?'Slide the wheel left or right. Release to centre it.':'Hold either direction. Slide between the two buttons to turn.'],
           ['brake','Pedals','Press the tall pedal for power or the wide one to brake. Hold the brake at a stop to reverse. Slide down to ease off.'],
+          ['tune','Nitro','Hold N₂O for a burst of speed. Drifts, near misses, overtakes and slipstreaming fill it up.'],
           ['rear','Cameras','Tap the viewfinder to switch views. Hold the mirror to look behind you.'],
           ['tune','Customise','Open Settings and select Touch to move the pedals or change steering and control size.'],
           ['restart','Repair','Tap a damage warning to repair your car. You can also choose Repair from Pause.']].map(([pic,title,desc])=>
@@ -301,9 +306,38 @@ export class Menu {
       body='<div class="stack"><div class="kicker">'+(car.make??'Verona')+' &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
        stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
        '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       garageCars.map((v,i)=>row('car-'+i,v.name,'#'+String(i+1).padStart(2,'0'),s.garage===i?icon('check'):'')).join('')+
-       row('workshop','Customise','tune',icon('arrow',15))+'</div>'
+       garageCars.map((v,i)=>row('car-'+i,v.name,'#'+String(i+1).padStart(2,'0'),s.garage===i?icon('check'):w.owns(i)?'':'<span class="priceTag">'+money(priceOf(i))+'</span>')).join('')+
+       row('workshop','Customise','tune',icon('arrow',15))+row('upgrades','Upgrades','tune',icon('arrow',15))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
+    }
+    if(this.page==='dealer'){
+      const i=this.offer,v=garageCars[i],cost=priceOf(i),short=cost-w.ringgit
+      body='<div class="stack"><div class="kicker">'+(v.make??'Verona')+' &nbsp; / &nbsp; '+v.year+'</div><div class="subhead">'+v.name+'</div><div class="detail">'+v.type+'</div>'+
+        stats([['Power',v.power+' hp'],['Curb weight',v.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(v.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],['Price',money(cost)],['You have',money(w.ringgit)]])+
+        (short>0?'<p class="detail">'+money(short)+' to go. Races, stunts and escapes all pay.</p>':row('buyNow','Buy for '+money(cost),'check'))+row('back','Back','left')+'</div>'
+      footer=backHint
+    }
+    if(this.page==='upgrades'){
+      const levels=w.levels[s.garage]
+      body='<div class="stack"><div class="kicker">'+car.name+' &nbsp; / &nbsp; '+money(w.ringgit)+'</div><div class="detail">Upgrades stay with this car. They are off in multiplayer and time trials, so those stay fair.</div>'+
+        parts.map((part,i)=>{const n=levels[i];return row('part-'+i,part.name+' <span class="partLevels"><i>'+'●'.repeat(n)+'</i>'+'●'.repeat(MAX_LEVEL-n)+'</span>','tune',n>=MAX_LEVEL?'Full':'<span class="priceTag">'+money(partPrice(s.garage,n))+'</span>')}).join('')+
+        '<p class="detail" role="status">'+(this.note||parts.map(q=>q.name+': '+q.help.toLowerCase()).join('. ')+'.')+'</p>'+row('back','Back','left')+'</div>'
+      footer=backHint
+    }
+    if(this.page==='chaseBrief'){
+      const c=w.roll()
+      body='<div class="stack"><div class="subhead">Outrun the polis</div><div class="detail">Stay out of their sight until the green bar fills. Stop near a police car and they arrest you. The longer you run, the higher your wanted level and the bigger the bounty: escape and you keep it all.</div>'+
+        stats([['Knock out a car','+'+money(1200)],['Roadblocks','From level 2'],['Daily challenge',c.text+(w.claimed?' ✓':'')]])+
+        row('chaseNow','Start chase','resume')+row('back','Back','left')+'</div>'
+      footer=backHint
+    }
+    if(this.page==='chaseEnd'){
+      const q=s.police,won=q.result==='escaped'
+      body='<div class="stack"><div class="subhead">'+(won?'You got away':'The polis have you')+'</div><div class="payout"><div><span>Bounty</span><b>'+money(q.bounty)+'</b></div>'+
+        '<div><span>Wanted level</span><b>'+q.heat+'</b></div><div><span>Cars knocked out</span><b>'+q.takedowns+'</b></div><div><span>Time</span><b>'+timeStr(s.runTime)+'</b></div>'+
+        '<div class="total"><span>'+(won?'You keep':'After the fine')+'</span><b>'+money(this.app.prize||0)+'</b></div></div>'+
+        row('chaseNow','Run again','restart')+row('freeNow','Free drive','road')+row('upgrades','Upgrades','tune')+row('home','Main menu','home')+'</div>'
+      footer=hints(['select','Select','Enter'])
     }
     if(this.page==='workshop'){
       const paint=p.paints[s.garage]
@@ -316,10 +350,10 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      if(onCircuit)body='<div class="stack"><div class="kicker">'+km(5.543)+' a lap &nbsp; / &nbsp; 15 corners &nbsp; / &nbsp; Clockwise</div><canvas id="routeMap" width="932" height="620"></canvas>'+
-        stats([['Best lap',p.bestLap?timeStr(p.bestLap):'—']])+(event?'':row('venue','Go to '+trackNames[0],'road',icon('arrow',15)))+row('back','Back','left')+'</div>'
+      if(onCircuit)body='<div class="stack"><div class="kicker">'+km(STAGE/1000)+' a lap &nbsp; / &nbsp; '+(onCity?'Four lanes, one way':'15 corners')+' &nbsp; / &nbsp; Clockwise</div><canvas id="routeMap" width="932" height="620"></canvas>'+
+        stats([['Best lap',this.app.lapRecord?timeStr(this.app.lapRecord):'—']])+(event?'':trackNames.map((n,i)=>i===trackId?'':row('venue-'+i,'Go to '+n,i?'chequers':'road',icon('arrow',15))).join(''))+row('back','Back','left')+'</div>'
       else body='<div class="stack"><div class="kicker">Laluan Senja &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
-       (event?'':row('venue','Go to '+circuitName,'chequers',icon('arrow',15))+row('lookouts','Scenic starts','view',icon('arrow',15)))+
+       (event?'':row('venue-1','Go to '+trackNames[1],'chequers',icon('arrow',15))+row('venue-2','Go to '+trackNames[2],'chequers',icon('arrow',15))+row('lookouts','Scenic starts','view',icon('arrow',15)))+
        sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
        '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
       footer=backHint
@@ -336,9 +370,9 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">'+where+'</div><div class="subhead">'+(onCircuit?'Six cars, '+lapChoices[p.laps]+' laps':'Six cars to '+finishName)+'</div>'+
-        '<div class="detail">'+(onCircuit?'Go when the lights go out. Brake before the bend, clip the inside kerb and stay off the grass: it is slippery, and the gravel stops you.':'Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.')+'</div>'+
-        raceTable(s,p)+row('raceNow','Start race','chequers')+(onCircuit?adjust('set-laps','Laps',lapChoices[p.laps],'road'):'')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
+      body='<div class="stack"><div class="kicker">'+where+'</div><div class="subhead">'+(onCircuit?'Six cars, '+lapChoices[p.laps]+' laps':p.sprint?sprints[p.sprint].name+', '+km(4):'Six cars to '+finishName)+'</div>'+
+        '<div class="detail">'+(onCity?'Four lanes, one way, with traffic to thread between. Hold Shift or the N₂O button for nitro, and refill it with near misses, overtakes and drifts.':onCircuit?'Go when the lights go out. Brake before the bend, clip the inside kerb and stay off the grass: it is slippery, and the gravel stops you.':'The first car across the line wins. Hold Shift or the N₂O button for nitro, and refill it with drifts, near misses and overtakes.')+'</div>'+
+        raceTable(s,p)+row('raceNow','Start race','chequers')+(onCircuit?adjust('set-laps','Laps',lapChoices[p.laps],'road'):adjust('set-sprint','Length',p.sprint?sprints[p.sprint].name+' · '+km(4):'Full road · '+km(24),'road'))+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='standings'){
@@ -346,15 +380,16 @@ export class Menu {
         raceTable(s,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
-    if(['restart','trial','endTrial','endRace','travel','bookmark','home','venue'].includes(this.page)){
+    if(['restart','trial','endTrial','endRace','endChase','travel','bookmark','home','venue'].includes(this.page)){
       const message={
         restart:['Back to the start',onCircuit?'Your car goes back to the grid.':'This will restart the entire route.','Restart','restartNow'],
         trial:[onCircuit?'Three laps, alone.':'One road. Six sectors.',onCircuit?'Three laps against the clock with the track to yourself. Your best run comes back as a ghost to chase. Hitting a barrier or asking for a repair adds time.':'Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
+        endChase:['Let them have you?','The chase ends here and the bounty is lost.','Give up','endChaseNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
-        home:[this.app.room.active?'Leave the room?':s.pair?'End the private drive?':s.competing?'Leave this race?':s.racing?'Leave this time trial?':'Leave this drive?',this.app.room.active?(this.app.room.host?'You are the host, so the room closes for everyone.':'The others can carry on without you.'):s.pair?'Going to the main menu ends the drive for both cars.':event?'Going to the main menu ends it. Your position and time will not be saved.':'Free drives are saved as you go. Carry on later from Saved drive in the pause menu.','Go to main menu','homeNow'],
+        home:[this.app.room.active?'Leave the room?':s.pair?'End the private drive?':s.competing?'Leave this race?':s.racing?'Leave this time trial?':s.chasing?'Leave the chase?':'Leave this drive?',this.app.room.active?(this.app.room.host?'You are the host, so the room closes for everyone.':'The others can carry on without you.'):s.pair?'Going to the main menu ends the drive for both cars.':event?'Going to the main menu ends it. Your position and time will not be saved.':'Free drives are saved as you go. Carry on later from Saved drive in the pause menu.','Go to main menu','homeNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
         bookmark:[sections[Math.floor(mark/STAGE)]?.name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
-        venue:[onCircuit?trackNames[0]:circuitName,onCircuit?'A 24 km road from Tasik Kenyir over the hills to the sunset coast, with traffic.':'The Grand Prix circuit south of KL: 5.5 km a lap, 15 corners, no traffic.','Go there','venueNow'],
+        venue:[trackNames[this.place??0],['A 24 km road from Tasik Kenyir over the hills to the sunset coast, with traffic.','The Grand Prix circuit south of KL: 5.5 km a lap, 15 corners, no traffic.','A four-lane highway loop through Kuala Lumpur at night: 5.6 km a lap, with traffic to dodge.'][this.place??0],'Go there','venueNow'],
         travel:[sections[this.choice||0].name,'Start a new drive here with your current car and paint.','Start drive','travelNow']
       }[this.page]
       const line=this.app.trial.target(p.rival)
@@ -441,7 +476,7 @@ export class Menu {
   }
   async act(name,step=1){
     const app=this.app,p=app.prefs,s=app.state
-    const event=s.racing||s.competing
+    const event=s.racing||s.competing||s.chasing
     if(this.busy||this.page==='photo'&&app.saving&&name!=='back'&&name!=='resume')return
     if(this.page==='settings'&&name==='nextTab')name='tab-'+((this.group+1)%groups.length)
     if(this.page==='settings'&&name.startsWith('tab-')){
@@ -527,13 +562,35 @@ export class Menu {
     }
     app.audio.cue('confirm')
     if(event&&s.started&&(name.startsWith('car-')||name.startsWith('paint-')||name.startsWith('order-')||['factory','repaint','garage','workshop'].includes(name)))return
-    if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','venue','venueNow','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
+    if(event&&(name.startsWith('site-')||name.startsWith('sector-')||['siteNow','travelNow','venue','venue-0','venue-1','venue-2','venueNow','chaseBrief','bookmarkNow','race','raceNow','lookouts','trialNow'].includes(name)))return
     if(s.competing&&['trial','endTrial','endTrialNow'].includes(name))return
     if(!s.competing&&['endRace','endRaceNow','standings'].includes(name))return
     if(name==='raceNow'){app.restart(0,'race');return}
+    if(name==='chaseNow'){if(!app.room.active&&!s.pair)app.startChase(s.chasing?s.entry:undefined);return}
+    if(name==='endChaseNow'){app.restart(s.d,'drive');return}
+    if(name==='buyNow'){
+      if(app.wallet.buyCar(this.offer)){
+        const id=this.offer
+        this.busy=true
+        this.history=this.history.filter(([q])=>q!=='garage')
+        try{await app.select(id);this.show('garage',id);this.table.enter()}finally{this.busy=false}
+      }
+      return
+    }
+    if(name.startsWith('part-')){
+      const i=Number(name.slice(5)),n=app.wallet.levels[s.garage][i]
+      if(n<MAX_LEVEL){
+        const cost=partPrice(s.garage,n)
+        if(app.wallet.buyPart(s.garage,i)){this.note=parts[i].name+' upgraded.';app.tuneCar()}
+        else this.note=money(cost-app.wallet.ringgit)+' more needed for that.'
+      }
+      this.build();return
+    }
+    if(name.startsWith('venue-')){this.place=Number(name.slice(6));this.go('venue');return}
     if(name==='endRaceNow'){app.restart(s.d,'drive');return}
     if(name.startsWith('car-')){
       const id=Number(name.slice(4))
+      if(!app.wallet.owns(id)){this.offer=id;this.go('dealer');return}
       this.busy=true
       const swap=id!==s.garage
       try{await app.select(id);if(swap)this.table.enter();this.index=id;this.build()}finally{this.busy=false}
@@ -570,7 +627,7 @@ export class Menu {
       this.choice=Number(name.slice(7));this.go('travel');return
     }
     if(name==='homeNow'){app.leave();return}
-    if(name==='venueNow'){location.assign(location.pathname+(trackQuery(!onCircuit)||''));return}
+    if(name==='venueNow'){location.assign(location.pathname+(trackQuery(this.place??0)||''));return}
     if(name==='home'&&this.page!=='home'&&!s.pair&&!app.room.active&&!(event&&s.started&&!s.finished)){app.leave();return}
     if(name==='trialNow'){app.restart(0,'trial');return}
     if(name==='freeNow'){app.restart(0,'drive');return}
@@ -583,6 +640,7 @@ export class Menu {
       return
     }
     if(name==='travelNow'){app.restart(this.choice*STAGE,'drive');return}
+    this.note=''
     if(name==='garage')this.go(name,s.garage)
     else if(name==='trial'&&s.racing)this.go('endTrial')
     else this.go(name)

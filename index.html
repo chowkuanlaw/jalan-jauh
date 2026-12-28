@@ -38,7 +38,7 @@
     </picture>
     <div class="title">
       <h1 tabindex="-1">Jalan Jauh</h1>
-      <p>A 24 km drive across Malaysia and laps of Sepang, free in your browser.</p>
+      <p>Cross Malaysia, lap Sepang and race KL at night. Free in your browser.</p>
     </div>
     <a class="ride" id="ride" href="#cars" aria-label="Choose another car">
       <b id="ride-name">Halilintar LM</b>
@@ -162,7 +162,8 @@
           <button type="button" data-livery="3" aria-pressed="false">Merdeka</button>
         </div>
       </div>
-      <a class="play" href="#home">Use this car</a>
+      <a class="play" id="use" href="#home">Use this car</a>
+      <button type="button" class="play" id="buy" hidden></button>
     </div>
   </section>
   <section class="page route" id="route" aria-labelledby="route-title" hidden>
@@ -176,7 +177,8 @@
         <li><button type="button" data-stage="3" data-text="Climb out of the trees and cross the high viaduct." aria-pressed="false"><span>Lembah Bertam</span><span>12 km</span></button></li>
         <li><button type="button" data-stage="4" data-text="The top of the route, with cable cars passing overhead." aria-pressed="false"><span>Banjaran Titiwangsa</span><span>16 km</span></button></li>
         <li><button type="button" data-stage="5" data-text="Over the long bridge, then down to the lighthouse at Tanjung Senja." aria-pressed="false"><span>Pantai Senja</span><span>20 km</span></button></li>
-        <li class="lap"><button type="button" data-stage="6" data-text="The Grand Prix circuit south of KL. Fifteen corners, the big stand under its canopies, and no traffic." aria-pressed="false"><span>Litar Sepang</span><span>5.5 km lap</span></button></li>
+        <li class="lap"><button type="button" data-stage="7" data-text="A four-lane highway loop round the city after dark, with towers, neon and traffic to dodge." aria-pressed="false"><span>Kota KL, night</span><span>5.6 km lap</span></button></li>
+        <li><button type="button" data-stage="6" data-text="The Grand Prix circuit south of KL. Fifteen corners, the big stand under its canopies, and no traffic." aria-pressed="false"><span>Litar Sepang</span><span>5.5 km lap</span></button></li>
       </ol>
       <svg id="hill-map" viewBox="0 0 1200 206" preserveAspectRatio="none" role="img" aria-label="Height along the route, up to 355 metres">
         <clipPath id="part"><rect id="part-box" x="0" y="0" width="200" height="206"/></clipPath>
@@ -190,14 +192,22 @@
   </section>
   <section class="page mode" id="mode" aria-labelledby="mode-title" hidden>
     <header><a class="back" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Back</a><h2 id="mode-title" tabindex="-1">Choose how to drive</h2></header>
-    <div class="modes">
+    <div class="modes four">
       <button type="button" data-mode="drive" aria-pressed="false"><img data-src="/landing/mode-drive.webp" alt=""><b>Free drive</b><span>Cruise with the traffic from any stage, or lap Sepang on your own. Stop whenever you like.</span></button>
-      <button type="button" data-mode="race" aria-pressed="false"><img data-src="/landing/mode-race.webp" alt=""><b>Race</b><span>Five rivals, over the full 24 km to the lighthouse or round Litar Sepang.</span></button>
+      <button type="button" data-mode="race" aria-pressed="false"><img data-src="/landing/mode-race.webp" alt=""><b>Race</b><span>Five rivals: the full 24 km, a 4 km sprint, Litar Sepang or KL at night.</span></button>
+      <button type="button" data-mode="chase" aria-pressed="false"><img data-src="/landing/mode-chase.webp" alt=""><b>Police chase</b><span>Outrun the polis, dodge the roadblocks and keep the bounty. On the open road or in KL at night.</span></button>
       <button type="button" data-mode="trial" aria-pressed="false"><img data-src="/landing/mode-trial.webp" alt=""><b>Time trial</b><span>Alone against the clock, chasing your own best run. All 24 km, or three laps of Sepang.</span></button>
     </div>
   </section>
   <section class="page mode" id="difficulty" aria-labelledby="difficulty-title" hidden>
     <header><a class="back" href="#mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Back</a><h2 id="difficulty-title" tabindex="-1">Race difficulty</h2></header>
+    <div class="lengths" role="group" aria-label="Race length" id="lengths">
+      <button type="button" data-sprint="0" aria-pressed="false">Full 24 km</button>
+      <button type="button" data-sprint="1" aria-pressed="false">Tasik 4 km</button>
+      <button type="button" data-sprint="2" aria-pressed="false">Kampung 4 km</button>
+      <button type="button" data-sprint="3" aria-pressed="false">Titiwangsa 4 km</button>
+      <button type="button" data-sprint="4" aria-pressed="false">Senja 4 km</button>
+    </div>
     <div class="modes">
       <button type="button" data-difficulty="Easy" aria-pressed="false"><img data-src="/landing/stage-0.webp" alt=""><b>Easy</b><span>Rivals start slowly and brake early. Take time to learn the bends.</span></button>
       <button type="button" data-difficulty="Medium" aria-pressed="false"><img data-src="/landing/stage-3.webp" alt=""><b>Medium</b><span>Rivals hold a steady pace. Look for a clean line to pass.</span></button>
@@ -212,6 +222,7 @@
       <div class="tabs places" role="group" aria-label="Track">
         <button type="button" data-place="0" aria-pressed="false">Laluan Senja</button>
         <button type="button" data-place="6" aria-pressed="false">Litar Sepang</button>
+        <button type="button" data-place="7" aria-pressed="false">Kota KL</button>
       </div>
       <label for="driver">Your name</label>
       <input id="driver" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Driver">
@@ -232,9 +243,9 @@
       <button type="button" data-device="pad" aria-pressed="false">Gamepad</button>
       <button type="button" data-device="touch" aria-pressed="false">Touch</button>
     </div>
-    <dl class="keys" data-device="keys" hidden><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd></dd></div><div><dt>Accelerate</dt><dd><kbd>W</kbd></dd></div><div><dt>Brake and reverse</dt><dd><kbd>S</kbd></dd></div><div><dt>Change camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Repair the car</dt><dd><kbd>R</kbd></dd></div><div><dt>Menu</dt><dd><kbd>Esc</kbd></dd></div></dl>
-    <dl class="keys" data-device="pad" hidden><div><dt>Steer</dt><dd>Left stick</dd></div><div><dt>Accelerate</dt><dd>Right trigger</dd></div><div><dt>Brake and reverse</dt><dd>Left trigger</dd></div><div><dt>Change camera</dt><dd>Top button</dd></div><div><dt>Repair the car</dt><dd>Left button</dd></div><div><dt>Menu</dt><dd>Menu button</dd></div></dl>
-    <dl class="keys" data-device="touch" hidden><div><dt>Steer</dt><dd>Slide the wheel</dd></div><div><dt>Accelerate</dt><dd>Press the tall pedal</dd></div><div><dt>Brake and reverse</dt><dd>Press the wide pedal</dd></div><div><dt>Change camera</dt><dd>Tap the viewfinder</dd></div><div><dt>Repair the car</dt><dd>Tap the damage warning</dd></div><div><dt>Menu</dt><dd>Tap pause</dd></div></dl>
+    <dl class="keys" data-device="keys" hidden><div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd></dd></div><div><dt>Accelerate</dt><dd><kbd>W</kbd></dd></div><div><dt>Nitro</dt><dd><kbd>Shift</kbd></dd></div><div><dt>Brake and reverse</dt><dd><kbd>S</kbd></dd></div><div><dt>Change camera</dt><dd><kbd>C</kbd></dd></div><div><dt>Repair the car</dt><dd><kbd>R</kbd></dd></div><div><dt>Menu</dt><dd><kbd>Esc</kbd></dd></div></dl>
+    <dl class="keys" data-device="pad" hidden><div><dt>Steer</dt><dd>Left stick</dd></div><div><dt>Accelerate</dt><dd>Right trigger</dd></div><div><dt>Nitro</dt><dd>Right button</dd></div><div><dt>Brake and reverse</dt><dd>Left trigger</dd></div><div><dt>Change camera</dt><dd>Top button</dd></div><div><dt>Repair the car</dt><dd>Left button</dd></div><div><dt>Menu</dt><dd>Menu button</dd></div></dl>
+    <dl class="keys" data-device="touch" hidden><div><dt>Steer</dt><dd>Slide the wheel</dd></div><div><dt>Accelerate</dt><dd>Press the tall pedal</dd></div><div><dt>Nitro</dt><dd>Hold N₂O</dd></div><div><dt>Brake and reverse</dt><dd>Press the wide pedal</dd></div><div><dt>Change camera</dt><dd>Tap the viewfinder</dd></div><div><dt>Repair the car</dt><dd>Tap the damage warning</dd></div><div><dt>Menu</dt><dd>Tap pause</dd></div></dl>
   </section>
   <section class="page about" id="about" aria-labelledby="about-title" hidden>
     <header><a class="back" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Back</a><h2 id="about-title" tabindex="-1">About</h2></header>

@@ -1,7 +1,7 @@
 import {lineup,garageCars,colours} from './motor.js'
 import {onCircuit} from './venue.js'
 import {raceGrid,grandPrixRivals} from './race.js'
-import {timeStr,LENGTH} from './route.js'
+import {timeStr,FINISH} from './route.js'
 import {lengthLabel} from './hud.js'
 
 // Keep finished times separate from the live distance to the leader.
@@ -35,7 +35,7 @@ export function finalTable(s,p,computers=false){
   return '<ol class="finalOrder">'+rows.map((r,i)=>{
     const home=r.finishTime!=null,garage=r.player?s.garage??s.carId:r.garage??r.carId
     const tag=computers&&!r.player&&!r.car?.net||computers&&r.car?.owner?.startsWith('ai')?' <small>computer</small>':''
-    const result=home?r===first?timeStr(r.finishTime):'+'+(r.finishTime-first.finishTime).toFixed(3):r.out?'Did not finish':lengthLabel(LENGTH-r.d,p.imperial)+' to go'
+    const result=home?r===first?timeStr(r.finishTime):'+'+(r.finishTime-first.finishTime).toFixed(3):r.out?'Did not finish':lengthLabel(FINISH-r.d,p.imperial)+' to go'
     return '<li class="'+(r.player?'you ':'')+(home||r.out?'':'driving')+'"><b>'+(home||r.out?i+1:'–')+'</b>'+
       '<span class="who"><i style="--paint:'+colours[r.player?p.paints[garage]:r.tint][1]+'"></i>'+r.name+tag+'</span>'+
       '<span class="which">'+garageCars[garage].name+'</span><span class="gap">'+result+'</span></li>'

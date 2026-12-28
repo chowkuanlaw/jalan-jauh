@@ -33,6 +33,7 @@ import {Optics} from './optics.js'
 import {outputExtent} from './reconstruct.js'
 import {loadTunnels} from './tunnels.js'
 import {Rival} from './rival.js'
+import {Flames} from './flames.js'
 import {loadForte} from './forte.js'
 import {loadPorto} from './porto.js'
 import {fleetKey,fetchFleet} from './fleet.js'
@@ -117,6 +118,7 @@ export class Renderer {
     this.data={}
     this.garage=new Map()
     this.partners=new Map()
+    this.flames=new Flames(this.scene)
     this.models=new Map()
     this.position=0
     this.lens=new PhotoLens()
@@ -367,7 +369,7 @@ export class Renderer {
     const a=heading(d)+(s.yaw||0)
     this.car.position.copy(roadPoint(d,l,-CROWN*l*l+.009))
     this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')
-    const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
+    const brake=s.brakeLight??s.brake??0,light=Math.max(this.u.night.value,this.u.under.value,s.lamps||0,this.u.dusk.value*.62,this.u.rainCloud.value*.895)
     this.car.pose(s.rearWheel??s.wheel??0,s.steer||0,s.pitch||0,s.roll||0,s.heave||0,brake,light,s.reverseLight,s.frontWheel,s.ride,shutter?s:null)
     setCoat(this.car.params,s)
     this.car.updateAero?.(s)
@@ -487,7 +489,7 @@ export class Renderer {
       cam.position.set((seated?.seat===2?-.12:0),py+.17+(s.heave||0),pz+.50)
       cam.position.applyMatrix4(this.car.matrixWorld)
       cam.quaternion.copy(this.car.quaternion).multiply(this.headTurn.setFromEuler(this.headAngles.set(-down-(s.pitch||0)*.4,side,(s.camRoll||0)*.5)))
-      cam.fov=(seated?.fov??66)+(relAspect-1)*8+speed*5
+      cam.fov=(seated?.fov??66)+(relAspect-1)*8+speed*5+(s.nitroOn||0)*7
     }else if(orbit&&!seated){
       orbitCamera(cam,s,this.car.position,orbit)
     }else if(glance&&!driving){
@@ -503,7 +505,7 @@ export class Renderer {
       cam.position.x-=Math.sin(rot)*z
       cam.position.z+=Math.cos(rot)*z
       cam.position.y+=y-g*z+(s.shake||0)
-      cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6
+      cam.fov=v.fov+(relAspect-1)*(look?8:14)+speed*6+(s.nitroOn||0)*9
       cam.rotation.set(Math.atan(g)-v.tilt+(s.pitch||0)*.32,-da,(s.camRoll||0)+bank(d)*.48,'YXZ')
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -624,6 +626,7 @@ export class Renderer {
     this.positionCamera(s,orbit)
     this.lens.set(this.camera,this.car,orbit,this.cockpit)
     this.updateTraffic(s,orbit,shutter)
+    this.flames.update(s,this.car,this.trafficPool,time)
     this.rival.update(s,orbit,this.look.rear)
     this.precipitation.update(s,this.camera,this.mainTarget.height)
     this.leaves.update(s,this.camera.position)

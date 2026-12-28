@@ -1,6 +1,8 @@
 import {Vector3, MathUtils} from 'three'
-import {onCircuit,circuitName,startLaps} from './venue.js'
-import survey from './sepang.js'
+import {onCircuit,onCity,circuitName,startLaps} from './venue.js'
+import sepang from './sepang.js'
+import kota from './kota.js'
+const survey=onCity?kota:sepang
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
@@ -17,10 +19,23 @@ export const lapsApart=onCircuit?(a,b)=>Math.round((a-b)/STAGE)*STAGE:()=>0
 export const gapTo=onCircuit?(a,b)=>a-b-lapsApart(a,b):(a,b)=>a-b
 export let laps=startLaps
 export let LENGTH=onCircuit?LINE+laps*STAGE:24000
+// An event can use part of the road: a sprint between two timing gates.
+export let ORIGIN=0
+export let FINISH=LENGTH
+export const sprints=onCircuit?[]:[
+  {name:'Full road',from:0,to:LENGTH},{name:'Tasik sprint',from:0,to:4000},{name:'Kampung sprint',from:8000,to:12000},
+  {name:'Titiwangsa sprint',from:16000,to:20000},{name:'Senja sprint',from:20000,to:LENGTH}
+]
+export function setSprint(i=0){
+  if(onCircuit){ORIGIN=0;FINISH=LENGTH;return}
+  const r=sprints[i]??sprints[0]
+  ORIGIN=r.from;FINISH=r.to
+}
 export function setLaps(n){
   if(!onCircuit)return
   laps=Math.max(1,Math.min(MAX_LAPS,n|0))
   LENGTH=LINE+laps*STAGE
+  FINISH=LENGTH
   sections.splice(0,sections.length,...lapList())
 }
 const lapList=()=>Array.from({length:laps},(_,i)=>({name:'Lap '+(i+1),label:circuitName,start:LINE+i*STAGE}))
@@ -148,7 +163,7 @@ function buildLap(){
     let inR=0,inL=0
     for(let j=-26;j<=26;j+=2){const k=K[(i+j+n)%n];inR=Math.max(inR,k);inL=Math.max(inL,-k)}
     for(let j=14;j<=70;j+=4){const k=K[(i-j+n)%n];inR=Math.max(inR,-k);inL=Math.max(inL,k)}
-    track.kerbR[i]=smooth(.0035,.0055,inR);track.kerbL[i]=smooth(.0035,.0055,inL)
+    track.kerbR[i]=onCity?0:smooth(.0035,.0055,inR);track.kerbL[i]=onCity?0:smooth(.0035,.0055,inL)
   }
 }
 function buildPath(){
@@ -208,7 +223,7 @@ export function footing(d,l,out={}){
   const side=l<0?-1:1,x=Math.abs(l),edge=halfWidth(d,side),beyond=x-edge,kerb=kerbAt(d,side)
   const lip=KERB*kerb
   out.kerb=beyond>-.05&&beyond<KERB?kerb*smooth(-.05,.12,beyond):0
-  out.grass=smooth(lip-.05,lip+.35,beyond)
+  out.grass=onCity?0:smooth(lip-.05,lip+.35,beyond)
   const room=wallAt(d,side)-edge
   out.gravel=room>13?smooth(5.2,7.4,beyond)*smooth(13,17,room):0
   return out

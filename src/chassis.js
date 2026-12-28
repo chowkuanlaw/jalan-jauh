@@ -1,5 +1,6 @@
 import {grandPrixCar,lineup} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
+import {NITRO_TOP} from './boost.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {CROWN,bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
 
@@ -27,7 +28,7 @@ export const grandPrix={wb:3.4,radius:.36,front:.455,height:.30,inertia:1.9,driv
   nose:2.86,tail:2.4,redline:12000,gears:[98,138,178,218,258,296,330,362],
   corner:16.5,aero:.00031,delivery:.045,spring:1.5,brakes:.60,lock:.37,boost:.98}
 export const tune=s=>s.formula?grandPrix:setup[s.carId]
-export const specOf=s=>s.pack?s.car:s.formula?grandPrixCar:lineup[s.carId]
+export const specOf=s=>s.pack?s.car:s.build?.car??(s.formula?grandPrixCar:lineup[s.carId])
 export function setRatio(s,snap){
   const cfg=tune(s)
   const gears=cfg.gears
@@ -101,8 +102,8 @@ function powertrain(s,cfg,dt){
   const power=hp*745.7*.893/s.car.weight
   const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6
   const demand=back?-s.driveLoad*5.31*smooth(11.9,10.43,speed):
-    s.driveLoad*power*torque/coupledSpeed*(1-.83*shiftCut)*smooth(s.car.speed+2,s.car.speed-5,s.kmh)
-  const drag=power/(s.car.speed/3.6)**3*speed*speed*.89+s.ride.wingDragN/s.car.weight
+    s.driveLoad*power*torque/coupledSpeed*(1-.83*shiftCut)*smooth(s.car.speed+2,s.car.speed-5,s.kmh)+(back?0:s.push||0)
+  const drag=power/(s.car.speed/3.6)**3*speed*speed*.89*(1-.34*(s.draft||0))+s.ride.wingDragN/s.car.weight
   const rolling=.129+.005*speed+s.ride.drag
   // A loaded steel rail or rubbed sidewall consumes power while contact
   // lasts. Distorted panels continue to add drag until the car is repaired.
@@ -241,7 +242,7 @@ export function stepChassis(s,input,dt){
   // A tyre sliding broadside with almost no forward motion uses its
   // friction to arrest lateral slip even with the brakes fully applied.
   const rolling=abs(v)>.31?min(1,speed/(.64*abs(v))):1
-  const brakeDemand=brake*(s.formula?16.42+.0062*speed*speed:16.42)*rolling
+  const brakeDemand=brake*(s.build?.brakes??1)*(s.formula?16.42+.0062*speed*speed:16.42)*rolling
   const fBias=mix(cfg.brakes,weightF,.536)
   const stopF=brakeDemand*fBias*(1-ride.frontFade)
   const serviceR=brakeDemand*(1-fBias)*(1-ride.rearFade)
@@ -312,7 +313,7 @@ export function stepChassis(s,input,dt){
   // wheel. A real lateral impact still moves the body out of this state.
   if(nextU===0&&abs(v)<.07&&abs(r)<.065)nextR=nextV=0
   nextV*=exp(-(arrest*7.3+(s.wrecked ? .14:0))*dt)
-  s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6))
+  s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6*(1+NITRO_TOP*(s.nitroOn||0))))
   s.sideVel=clamp(nextV,-39,39)
   s.rot=nextR
   const forward=s.vel*c-s.sideVel*sn,right=s.vel*sn+s.sideVel*c
