@@ -5,7 +5,8 @@ import {savedDifficulty} from '../src/difficulty.js'
 import {setup} from '../src/chassis.js'
 import {mechanicalDamage,vehicleContact} from '../src/contact.js'
 import {raceGrid,difficultyNames} from '../src/race.js'
-import {clamp,curve,heading,LENGTH,noise,smooth} from '../src/route.js'
+import {makePack} from '../src/pack.js'
+import {clamp,curve,heading,LENGTH,noise,random,smooth} from '../src/route.js'
 
 const {abs,cos,hypot,max,min,sin,sqrt}=Math
 function race(car=0,level=1,weather=1){
@@ -117,8 +118,8 @@ test('fixed steps, grouped updates and race restart give identical standings and
 })
 
 test('opponents away from the player follow their own pace, even when off camera',()=>{
-  const easy=race(0,0).s,a=race(0,1).s,b=race(0,1).s,hard=race(0,2).s
-  for(const s of [easy,a,b,hard]){
+  const easy=race(0,0).s,a=race(0,1).s,b=race(0,1).s
+  for(const s of [easy,a,b]){
     s.tick({throttle:.1})
     advance(s,8)
     assert.ok(s.d<1)
@@ -126,13 +127,12 @@ test('opponents away from the player follow their own pace, even when off camera
   // Both positions are clear of the field and outside any interaction range.
   b.d=2000
   b.updateTraffic(0)
-  for(const s of [easy,a,b,hard])advance(s,17)
+  for(const s of [easy,a,b])advance(s,17)
   assert.deepEqual(report(a),report(b))
   assert.equal(a.nearby.length,0)
   assert.equal(b.nearby.length,0)
   assert.ok(a.traffic.every(t=>t.active&&t.d>600))
   assert.ok(easy.race.order[0].d<a.race.order[0].d-42)
-  assert.ok(hard.race.order[0].d>a.race.order[0].d+42)
 })
 
 test('all five opponents route around a stopped player in either lane and over the centre line',()=>{
@@ -373,41 +373,61 @@ test('24 km wet Medium race with five persistent entrants, clean overtakes and a
   }
 })
 
-test('Hard rivals finish 24 km on their own clocks and never respawn for a stopped player',()=>{
-  const {s,events}=race(2,2,0)
-  s.sampleWater=(l,d)=>smooth(-.2,.3,noise(l*1.3,d*.37))
+function hardRace(win,seed,start=0){
+  const {s,events}=race(0,2,0)
+  s.dice=random(seed)
+  s.reset(0,'race')
+  s.race.pack.win=win
   s.tick({throttle:.1})
-  const entrants=[...s.traffic]
-  for(let i=0;i<800/TICK&&entrants.some(t=>t.active);i++)s.tick()
-  assert.ok(s.d<1&&!s.finished)
-  assert.equal(s.nearby.length,0)
-  assert.equal(s.traffic.length,5)
-  assert.equal(s.race.place,6)
-  assert.equal(s.race.player.finishTime,null)
-  assert.equal(s.race.leaderGapTime,null)
-  assert.equal(s.race.gap,LENGTH-s.d)
-  assert.ok(!events.some(e=>e.kind==='finish'))
-  let time=0
-  for(const row of s.race.order.slice(0,5)){
-    const t=row.car
-    assert.ok(entrants.includes(t)&&t.finished&&!t.active)
-    assert.equal(t.repairs,0)
-    assert.equal(t.finishTime,row.finishTime)
-    assert.ok(row.finishTime>time&&row.finishTime<770)
-    assert.equal(row.d,LENGTH)
-    assert.ok(t.d>LENGTH+105&&t.d<LENGTH+106)
-    time=row.finishTime
+  if(start){
+    s.d=start
+    for(const [i,t] of s.traffic.entries())t.d=start+25-i*12
+    s.updateTraffic(0)
   }
-  const winner=s.race.order[0].finishTime
-  assert.ok(winner>570&&winner<675)
-  // A late finisher closes the event without changing any official AI times.
-  const times=entrants.map(t=>t.finishTime)
-  Object.assign(s,{d:LENGTH-.1,vel:32,sector:5})
-  s.updateTraffic(0)
-  s.tick()
-  assert.ok(s.finished)
+  return {s,events}
+}
+test('Hard rivals stay around the player and keep trading places',()=>{
+  const {s,events}=hardRace(true,4)
+  const driver=pilot(1)
+  let samples=0,near=0,changes=0,place=6
+  for(let i=0;i<240/TICK;i++){
+    s.tick(driver(s))
+    if(i%60||s.runTime<15)continue
+    samples+=5
+    near+=s.traffic.filter(t=>abs(t.d-s.d)<60).length
+    if(s.race.place!==place){changes++;place=s.race.place}
+  }
+  assert.ok(near/samples>.9,'share near the player '+near/samples)
+  assert.ok(changes>=10,'changes of place '+changes)
+  assert.ok(s.passes>=5)
+  assert.ok(!events.some(e=>e.kind==='impact'&&e.x.traffic),'no contact with a rival')
+})
+test('the Hard finale gives or denies the player the win as drawn',()=>{
+  for(const seed of [1,2,3])for(const win of [true,false]){
+    const {s}=hardRace(win,seed,21000),driver=pilot(1)
+    for(let i=0;i<200/TICK&&!s.finished;i++)s.tick(driver(s))
+    assert.ok(s.finished)
+    assert.equal(s.race.place===1,win,'seed '+seed+' place '+s.race.place)
+  }
+})
+test('Hard draws a win for the player in about 30% of races',()=>{
+  const dice=random(9)
+  let wins=0
+  for(let i=0;i<5000;i++)wins+=makePack([],dice).win
+  assert.ok(abs(wins/5000-.3)<.025,wins/5000)
+})
+test('Hard rivals ease off for a stopped player but still finish',()=>{
+  const {s}=hardRace(true,2)
+  let step=0
+  const last=s.traffic.map(t=>t.d)
+  for(let i=0;i<20/TICK;i++)s.tick()
+  assert.ok(s.d<1&&s.traffic.every(t=>t.d>100&&t.d<420))
+  for(const [i,t] of s.traffic.entries())last[i]=t.d
+  for(let i=0;i<1800/TICK&&s.traffic.some(t=>t.active);i++){
+    s.tick()
+    for(const [j,t] of s.traffic.entries()){step=max(step,abs(t.d-last[j]));last[j]=t.d}
+  }
+  assert.ok(step<.68)
+  assert.ok(s.traffic.every(t=>t.finished&&!t.active&&!t.repairs))
   assert.equal(s.race.place,6)
-  assert.deepEqual(entrants.map(t=>t.finishTime),times)
-  near(s.race.leaderGapTime,s.runTime-winner)
-  assert.equal(events.filter(e=>e.kind==='finish').length,1)
 })
