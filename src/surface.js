@@ -143,15 +143,15 @@ void main(){
   base+=large*.159+fine*.285;
   base*=1.-.091*wear-.19*moisture-.16*puddle;
   base-=top.a*.131;
-  // Worn thermoplastic paint with antialiased edges and intermittent centre line.
+  // Fresh thermoplastic paint, easy to read at speed, in rain and in tunnels.
   float fw=max(.002,fwidth(coord.x));
-  float broken=1.-smoothstep(1.692,1.72+fwidth(d),abs(mod(d+5.,9.)-4.5));
+  float broken=1.-smoothstep(2.392,2.42+fwidth(d),abs(mod(d+5.,9.)-4.5));
   float x=lane+grain*.008;
-  float edge=1.-smoothstep(.049-fw*.52,.06+fw*.54,abs(x-3.937));
-  float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);
+  float edge=1.-smoothstep(.078-fw*.52,.089+fw*.54,abs(x-3.925));
+  float stripe=1.-smoothstep(.088-fw*.45,.10+fw*.57,x);
   float lines=max(edge,stripe*broken);
-  lines*=smoothstep(-.44,-.16,fine+.41*large-top.a*.57);
-  base=mix(base,vec3(.812,.79,.719)+grain*.29,lines*.83);
+  lines*=mix(.86,1.,smoothstep(-.44,-.16,fine+.41*large-top.a*.57));
+  base=mix(base,vec3(.90,.885,.83)+grain*.14,lines*.95);
   // Depth and footprint of the deck combs are tied to the same bay
   // survey used for axle impulses and the two close-spaced audio taps.
   float spanAA=clamp(fwidth(d),.001,.53);
@@ -236,7 +236,7 @@ void main(){
   vec3 env=textureLod(mirrorMap,clamp(uvRefl,.002,.998),lod).rgb;
   float valid=smoothstep(0.,.04,min(min(uvRefl.x,uvRefl.y),min(1.-uvRefl.x,1.-uvRefl.y)));
   float reflectivity=(.033+fres*.316)*moisture+(.31+.36*fres)*puddle+.036*fres;
-  reflectivity*=(1.-lines*.34)*smoothstep(0.,.135,damp);
+  reflectivity*=(1.-lines*.82)*smoothstep(0.,.135,damp);
   reflectivity*=valid*(1.-.61*shoulder)*(1.-smoothstep(75.,201.,dist));
   vec3 c=base*(amb+sunColor*shadow+artificial*.84)*occlusion;
   c=mix(c,env,reflectivity);
@@ -257,6 +257,7 @@ void main(){
     c+=paint*(.07*pool*lampPhase+bar*(.048+.205*puddle))*smoothstep(.06,.434,h);
   }
   c+=artificial*(.21+moisture*.31+fine*.14);
+  c=max(c,vec3(.60,.59,.55)*lines*mix(1.,.8,inside));
   c*=ao;
   gl_FragColor=vec4(aerial(c,P),1.);
 }`

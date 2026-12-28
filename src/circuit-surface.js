@@ -130,9 +130,11 @@ void main(){
   #ifdef CITY
   // Four lanes with broken lines, and plain concrete up to the wall.
   base=mix(base,vec3(.34,.335,.33)+grain*.14,off);
-  float dash=smoothstep(.30,.30-fd/9.,abs(fract(d/9.)-.3));
-  float marksOn=dash*max(band(lane-3.5,.07,fw),band(coord.x,.07,fw))*(1.-smoothstep(.5,2.,fw));
-  base=mix(base,vec3(.82,.81,.77)+grain*.15,marksOn*.85*(1.-off));
+  // Reflective paint: it stays readable between the lamps and far ahead.
+  float dash=mix(smoothstep(.30,.30-fd/9.,abs(fract(d/9.)-.3)),.6,smoothstep(3.,9.,fd));
+  float lanes=dash*max(band(lane-3.5,.09,fw),band(coord.x,.09,fw))*(1.-off);
+  float paint=max(lanes,band(beyond+.32,.10,fw))*(1.-smoothstep(1.2,4.,fw));
+  base=mix(base,vec3(.90,.89,.85)+grain*.10,paint*.95);
   #endif
   base*=1.-mix(.10,.19,hard)*moisture-.16*puddle;
 
@@ -192,6 +194,9 @@ void main(){
   c+=keyLight*spec*shading*hard;
   c+=artificial*(.21+moisture*.31+fine*.14)*hard;
   c*=ao;
+  #ifdef CITY
+  c=max(c,vec3(.56,.55,.51)*paint*mix(1.,ao,.6));
+  #endif
   gl_FragColor=vec4(aerial(c,P),1.);
 }`
 
