@@ -6,7 +6,7 @@ Jalan Jauh is a Malaysian version of **[Strada](https://github.com/Leonxlnx/Stra
 
 **[Play it](https://jalan-jauh.vercel.app)**. The landing page is at `/`, the game at `/play`. Link straight to a stage with `/play?stage=1` to `5`, a car with `/play?car=0` to `5`, or a mode with `/play?mode=race` or `trial`.
 
-Choose **Mode → Race** and pick **Easy**, **Medium** or **Hard** before pressing **Play**. Easy gives computer drivers a slower start and earlier braking. Medium keeps the former Club pace and Hard keeps the former Pro pace. The choice applies to the road and Sepang, including Grand Prix cars. In multiplayer, the host sets **Computer pace** for the empty places. A direct race link can include the level, for example `/play?mode=race&difficulty=medium`.
+Choose **Mode → Race** and pick **Easy**, **Medium** or **Hard** before pressing **Play**. Easy gives computer drivers a slower start and earlier braking. Medium holds a steady pace. On Hard the rivals stay around you as a pack: they overtake, let you back through, then come again, right up to the line. A clean drive wins about 3 Hard races in 10 (`WIN_CHANCE` in `src/pack.js`). The choice applies to the road and Sepang, including Grand Prix cars. In multiplayer, the host sets **Computer pace** for the empty places. A direct race link can include the level, for example `/play?mode=race&difficulty=medium`.
 
 Your car stands on the landing page in live 3D: it drives in, you can drag it round and pinch or scroll to zoom, and it pulls away when you press Play. The car page shows all six the same way, with paint colours and stripes that carry over into the game. Devices without WebGL 2, or with data saving on, get photos instead.
 

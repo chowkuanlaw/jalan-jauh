@@ -1,6 +1,7 @@
 // How the computer drivers race on the circuit. They follow the racing line,
 // brake for the bends on it, and use the width of the track to go past.
 import {driverSkill} from './difficulty.js'
+import {packPace,packSpeed} from './pack.js'
 import {clamp,curve,gapTo,halfWidth,lineCurve,racingLine,smooth} from './route.js'
 const {abs,ceil,cos,max,min,sign,sin,sqrt}=Math
 
@@ -10,13 +11,13 @@ const balance=[.5,-.1,1.15]
 const room=t=>2.5+min(1.1,1.7*abs(sin(t.yaw)))
 
 // The fastest speed from which every bend ahead can still be taken.
-export function circuitPace(t,level){
-  if(t.formula)return grandPrixPace(t,level)
+export function circuitPace(t,level,reserve=1){
+  if(t.formula)return grandPrixPace(t,level,reserve)
   const p=t.driver,u=max(0,t.speed),wet=t.wetness
-  const grip=(p.grip+1.15+1.35*level+balance[t.carId])*(1.06-.16*wet-.02*t.rain)*(t.extreme?3:1)
-  const brake=(p.brake+2.1+1.5*level)*(1.05-.13*wet)*(t.extreme?3:1)
+  const grip=(p.grip+1.15+1.35*level+balance[t.carId])*(1.06-.16*wet-.02*t.rain)*reserve
+  const brake=(p.brake+2.1+1.5*level)*(1.05-.13*wet)*reserve
   const away=t.offset||0,lead=u*.22+4
-  let limit=t.extreme?4e4:1e4
+  let limit=1e4
   for(let i=0;i<=420;i+=i<120?6:12){
     const d=t.d+i,k=max(abs(lineCurve(d)),away*abs(curve(d))*.8)
     if(k<.0012)continue
@@ -30,10 +31,10 @@ export function circuitPace(t,level){
 
 // Downforce grows with the square of the speed, so both the corner limit and
 // the brakes do. Work back from the furthest bend.
-function grandPrixPace(t,level){
+function grandPrixPace(t,level,reserve){
   const p=t.driver,u=max(0,t.speed),wet=t.wetness,skill=(.80+.075*level)*(1+(p.grip-7.29)*.06)
-  const mu=1.72*skill*(t.extreme?2.5:1)*(1-.17*wet-.02*t.rain),g=9.81,aero=.00031,away=t.offset||0
-  let v2=t.extreme?4e4:1.2e4
+  const mu=1.72*skill*reserve*(1-.17*wet-.02*t.rain),g=9.81,aero=.00031,away=t.offset||0
+  let v2=1.2e4
   const reach=60+u*u/42
   for(let i=ceil(reach/6)*6;i>=0;i-=6){
     const d=t.d+i,k=max(abs(lineCurve(d)),away*abs(curve(d))*.8)
@@ -45,7 +46,7 @@ function grandPrixPace(t,level){
   return sqrt(v2)
 }
 export function circuitPlan(s,t){
-  const race=s.race,u=max(0,t.speed),free=circuitPace(t,driverSkill(race.difficulty))
+  const race=s.race,u=max(0,t.speed),free=packSpeed(s,t,circuitPace(t,driverSkill(race.difficulty),packPace(s,t)))
   const ahead=t.d+u*.42,line=racingLine(ahead)
   const edgeL=1.35-halfWidth(ahead,-1),edgeR=halfWidth(ahead,1)-1.35
   let target=free,lane=line,low=edgeL,high=edgeR,leader=null,lead=Infinity
@@ -67,12 +68,12 @@ export function circuitPlan(s,t){
   }
   if(leader){
     const v=forward(leader),closing=max(0,u-v)
-    if(lead<min(110,(t.extreme?85:16)+closing*2.4)&&(v<free-.7||closing>1)){
+    if(lead<min(110,16+closing*2.4)&&(v<free-.7||closing>1)){
       // Go past on the side with more room, and stay with that choice.
       if(t.time>t.commit){
         const right=edgeR-leader.l,left=leader.l-edgeL
         t.passSide=right>room(leader)+1.2&&(right>left||left<room(leader)+1.2)?1:-1
-        t.commit=t.time+(t.extreme?3.2:2.2)
+        t.commit=t.time+2.2
       }
       const wanted=leader.l+t.passSide*(room(leader)+.7)
       if(wanted>edgeL-.2&&wanted<edgeR+.2)lane=wanted
@@ -92,11 +93,18 @@ export function circuitPlan(s,t){
   t.offset=smooth(1.2,4,abs(t.l-racingLine(t.d)))
   t.side=sign(lane)||t.side
   t.targetSpeed=max(0,target)
+  // Pack rivals change their minds often. Move across smoothly, and stay
+  // clear of the grass while doing so.
+  if(t.pack){
+    const from=clamp(t.targetLane,edgeL+.6,edgeR-.6)
+    lane=from+clamp(clamp(lane,edgeL+.6,edgeR-.6)-from,-.24,.24)
+  }
   t.targetLane=lane
 }
 
 // Steering for the lane, including how quickly the line itself moves across.
 export function circuitSteer(t){
-  const rate=clamp((t.targetLane-t.l)*.95,-5.2,5.2)
+  const most=t.pack?min(4.2,.8+max(0,t.speed)*.12):5.2
+  const rate=clamp((t.targetLane-t.l)*.95,-most,most)
   return clamp((rate-t.lat)*.17,-.963,.963)
 }

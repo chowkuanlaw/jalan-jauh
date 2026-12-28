@@ -27,7 +27,7 @@ export const grandPrix={wb:3.4,radius:.36,front:.455,height:.30,inertia:1.9,driv
   nose:2.86,tail:2.4,redline:12000,gears:[98,138,178,218,258,296,330,362],
   corner:16.5,aero:.00031,delivery:.045,spring:1.5,brakes:.60,lock:.37,boost:.98}
 export const tune=s=>s.formula?grandPrix:setup[s.carId]
-export const specOf=s=>s.formula?grandPrixCar:lineup[s.carId]
+export const specOf=s=>s.pack?s.car:s.formula?grandPrixCar:lineup[s.carId]
 export function setRatio(s,snap){
   const cfg=tune(s)
   const gears=cfg.gears

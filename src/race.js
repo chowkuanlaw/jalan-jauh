@@ -6,6 +6,7 @@ import {garageCars,lineup,modelOf,paint} from './motor.js'
 import {NetCar} from './net-car.js'
 import {onCircuit} from './venue.js'
 import {circuitPlan,circuitSteer} from './circuit-plan.js'
+import {packPace,makePack,packCar,packSide,packSpeed,stepPack} from './pack.js'
 import {GRID_L,LENGTH,clamp,curve,gapTo,lapsApart,smooth} from './route.js'
 
 const {abs,cos,sin,max,min,sign,sqrt,exp}=Math
@@ -52,12 +53,9 @@ class Opponent {
     if(garage!=null){this.formula=true;this.garage=garage;this.variant=modelOf(garage)}
     this.tint=entry.tint
     this.car=garage==null?lineup[this.id]:garageCars[garage]
-    // Hard gives every computer rival an intentionally asymmetric advantage.
-    this.extreme=difficulty===2
-    if(this.extreme){
-      this.car={...this.car,power:this.car.power*20,
-        speed:this.car.speed*2.5,grip:this.car.grip*4}
-    }
+    // On Hard the rivals hunt as a pack around the player.
+    this.pack=difficulty===2
+    if(this.pack)this.car=packCar(this.car)
     this.railPaint=paint(this.tint).toArray()
     this.side=slot%2?1:-1
     this.l=this.targetLane=this.lane=this.side*GRID_L
@@ -76,9 +74,9 @@ class Opponent {
     this.assist='tour'
     this.autopilot=true
     this.manual=false
-    this.reaction=this.extreme?0:driver.reaction*(.71-.19*level)
+    this.reaction=this.pack?.08+driver.reaction*.4:driver.reaction*(.71-.19*level)
     this.power=min(1,driver.power+(onCircuit?.12:0)+.217*level)
-    this.desired=this.extreme?driver.top*3.5:driver.top+12.6*level
+    this.desired=driver.top+(this.pack?45:12.6*level)
     this.targetSpeed=0
     this.input={throttle:0,turn:0,brake:0,hand:0}
     weather(s,this)
@@ -112,6 +110,7 @@ export function resetRace(s){
   order.push(player)
   s.race={order,player,difficulty:level,total:order.length,place:order.length,
     gap:order[0].d-s.d,ahead:0,behind:null,leaderGapTime:null,elapsed:0,nextPlan:0}
+  if(level===2)s.race.pack=makePack(s.traffic,s.dice)
 }
 
 // A multiplayer grid. The host drives the computer cars. Every other car is
@@ -133,6 +132,7 @@ function roomRace(s,level){
   }
   s.race={room:true,order,player,difficulty:level,total:order.length,place:player.grid,
     gap:0,ahead:0,behind:null,leaderGapTime:null,elapsed:0,nextPlan:0}
+  if(level===2)s.race.pack=makePack(s.traffic.filter(t=>!t.net),s.dice)
 }
 
 // The race goes on for the others once this player has crossed the line.
@@ -143,11 +143,11 @@ export function raceAfterFinish(s,dt){
 
 // Look ahead far enough to brake for the next turn. Braking distance
 // combines the driver's reserve, current grip and a short reaction time.
-function pace(t,level){
+function pace(t,level,reserve=1){
   const p=t.driver,u=max(0,t.speed)
   const dampness=t.wetness*(1-.53*t.lamps)
-  const grip=(p.grip+2.18*level)*(t.extreme?3:1)*(1.077-.085*dampness-.025*t.rain)
-  const decel=(p.brake+2.12*level)*(t.extreme?3:1)*(1.06-.078*dampness)
+  const grip=(p.grip+2.18*level)*reserve*(1.077-.085*dampness-.025*t.rain)
+  const decel=(p.brake+2.12*level)*reserve*(1.06-.078*dampness)
   const margin=9.7+u*.247
   let limit=t.desired*t.desired
   for(let i=0;i<=246;i+=6){
@@ -183,7 +183,7 @@ function openSide(s,t,side,gap,leader){
 function plan(s,t){
   if(onCircuit){circuitPlan(s,t);return}
   const race=s.race,u=max(0,t.speed)
-  const free=pace(t,driverSkill(race.difficulty))
+  const free=packSpeed(s,t,pace(t,driverSkill(race.difficulty),packPace(s,t)))
   let target=free,side=t.side,leader=null,gap=Infinity,close=false
   for(const row of race.order){
     const b=row.car||s
@@ -202,12 +202,12 @@ function plan(s,t){
   // approaching cars from behind and the intended side of other passers.
   if(leader&&t.time>t.commit&&t.d>34&&gap>5.7){
     const v=leadingSpeed(leader),closure=max(0,u-v)
-    if(gap<min(125,(t.extreme?105:40)+closure*2.07)&&
+    if(gap<min(125,40+closure*2.07)&&
         (v<free-.86||closure>1.2||leader.wrecked||leader.delay>.12)){
       const choice=abs(leader.l)>.56?-sign(leader.l):side
       if(openSide(s,t,choice,gap,leader)){
         side=choice
-        t.commit=t.time+(t.extreme?3.2:2.42)
+        t.commit=t.time+2.42
       }
     }
   }
@@ -219,6 +219,9 @@ function plan(s,t){
   const paired=close||t.d<72||t.time<t.commit
   let lane=paired?1.87*side:line
   if(!paired&&abs(t.l)>.83)side=sign(t.l)
+  // In front of the player, leave one lane open for the next pass.
+  const open=t.time>t.commit?packSide(s,t):0
+  if(open){side=open;lane=1.87*side}
   let low=-2.87,high=2.87
   for(const row of race.order){
     const b=row.car||s
@@ -286,6 +289,11 @@ function navigate(t,dt){
       t.commit=t.time+.91
     }
   }
+  // A pack rival left standing sideways off the road straightens up and rejoins.
+  if(t.pack&&!t.wrecked){
+    t.stuck=t.time>5&&abs(u)<1.5&&t.targetSpeed>8?(t.stuck||0)+dt:0
+    if(t.stuck>2.5){resetChassis(t);t.stuck=0;t.delay=.25}
+  }
   const lost=abs(t.yaw)>.42||abs(t.sideVel)>3.42
   const want=lost?min(8.9,t.targetSpeed):t.targetSpeed
   const deficit=want-u
@@ -326,8 +334,9 @@ export function stepRace(s,dt){
     visible(s)
     return
   }
+  stepPack(s,dt)
   if(r.elapsed>=r.nextPlan){
-    r.nextPlan=r.elapsed+(r.difficulty===2?.025:.078)
+    r.nextPlan=r.elapsed+(r.pack?.05:.078)
     for(const row of r.order){
       if(row.player||row.finishTime!=null||row.car.net)continue
       weather(s,row.car)
@@ -341,12 +350,7 @@ export function stepRace(s,dt){
     t.time=r.elapsed+dt
     if(t.finished)runOff(t,dt)
     else if(t.net)t.step(dt)
-    else {
-      // Nightmare rivals run on a faster simulation clock. Substeps preserve
-      // chassis stability rather than integrating one oversized time step.
-      const steps=t.extreme?3:1
-      for(let k=0;k<steps;k++)navigate(t,dt)
-    }
+    else navigate(t,dt)
   }
   // Opponents remain fully simulated even kilometres outside the camera.
   for(let i=0;i<list.length;i++){
